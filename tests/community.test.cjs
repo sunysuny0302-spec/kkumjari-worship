@@ -112,6 +112,8 @@ test('myAttendance: only my records, last month by Korean time, rate like the ap
 test('rsvp: everyone reads, each person sets only own answer, date window enforced',async()=>{
  const f=fixture(),d='2033-05-22';/* fixture clock 2000000000000 ≈ 2033-05-18 */
  assert.deepEqual((await f.run(f.user,{action:'rsvpGet',date:d})).answers,{});
+ /* 콘티가 올라오기 전에는 참석 응답을 받지 않음 */
+ await assert.rejects(f.run(f.user,{action:'rsvpSet',date:d,s:'yes'}),{status:400});f.data.set('weeks/'+d,{up:1});
  await f.run(f.user,{action:'rsvpSet',date:d,s:'yes'});
  const r=await f.run(f.outsider,{action:'rsvpSet',date:d,s:'no',note:'출장'});
  assert.equal(r.answers['팀원'].s,'yes');assert.equal(r.answers['다른 팀원'].s,'no');assert.equal(r.answers['다른 팀원'].note,'출장');
@@ -123,7 +125,7 @@ test('rsvp: everyone reads, each person sets only own answer, date window enforc
 });
 test('rsvp deadline: report non-responders to staff once after deadline; late answers blocked',async()=>{
  const f=fixture(),d='2033-05-22';/* 2033-05-18(수) 12:33 KST */
- f.data.set('weeks/'+d,{prac:{on:true,until:'2033-05-19'}});
+ f.data.set('weeks/'+d,{up:1,prac:{on:true,until:'2033-05-19'}});
  f.data.set('_kzCommunity/rsvp_'+d,{date:d,targets:[{n:'팀원',r:['싱어']},{n:'다른 팀원',r:['싱어']}],answers:{}});
  await f.run(f.user,{action:'rsvpSet',date:d,s:'yes'});
  assert.equal((await f.run({system:true},{action:'rsvpReport'})).prac,null);
@@ -146,6 +148,7 @@ test('rsvp due: one extra reminder to non-responders shortly before the deadline
  const f=fixture(),d='2033-05-22';
  f.data.set('weeks/'+d,{prac:{on:true,untilAt:'2033-05-19T21:30'}});
  f.data.set('_kzCommunity/rsvp_'+d,{date:d,targets:[{n:'팀원',r:[]},{n:'다른 팀원',r:[]}],answers:{'팀원':{s:'yes'}}});
+ f.data.set('weeks/'+d,{up:1,prac:{on:true,untilAt:'2033-05-19T21:30'}});
  f.advance(Date.parse('2033-05-19T08:00:00Z')-f.clock());/* 17:00 KST: 아직 4시간 반 전 */
  assert.equal((await f.run(f.user,{action:'rsvpReportCheck'})).due.prac,0);
  f.advance(100*60000);/* 18:40 KST */
@@ -173,6 +176,7 @@ test('rsvp reminder: only weekdays, only targets without an answer, inbox + push
  const run=createService({db,accounts:async()=>people,push:async(r,n)=>{pushed.push({r,n});return{sent:r.length}},now:()=>clock});
  await assert.rejects(run(people[0],{action:'rsvpTargets',date:'2026-10-18',targets:[{n:'가수1'}]}),{status:403});
  await run(people[2],{action:'rsvpTargets',date:'2026-10-18',targets:[{n:'가수1',r:['싱어']},{n:'가수2',r:['싱어']}]});
+ data.set('weeks/2026-10-18',{up:1});/* 콘티가 올라온 주 */
  await run(people[1],{action:'rsvpSet',date:'2026-10-18',s:'yes'});
  const r=await run({system:true},{action:'rsvpRemind'});assert.equal(r.date,'2026-10-18');assert.equal(r.reminded,1);assert.deepEqual(pushed[0].r.map(a=>a.id),['a1']);
  assert.ok(data.get('_kzCommunity/inbox_a1/items/rsvp_2026-10-18'));

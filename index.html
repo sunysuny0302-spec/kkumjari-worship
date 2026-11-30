@@ -15,6 +15,8 @@
  /* 프로필 사진 자리: 사진이 있으면 사진, 없으면 첫 글자 (kzProfiles가 불러와서 채움) */
  window.kzPfHTML=function(name,id){const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const ini=e(String(name||'?').trim().slice(0,1));id=id||window.kzIdByName(name);if(!id)return ini;const ph=window.kzProfiles&&kzProfiles.get(id)?.photo;setTimeout(()=>{try{window.kzProfiles&&kzProfiles.want()}catch(x){}},0);return `<span class="kz-pf" data-profile-id="${e(id)}" data-initial="${ini}">${ph?`<img alt="" src="${e(ph)}">`:ini}</span>`};
  window.kzLaterBusy=()=>q.size>0;
+ /* 그 주 콘티가 홈에 올라갔는지 (토요 연습 참석 응답은 콘티가 올라온 뒤에만) */
+ window.kzContiUp=function(d){try{if(typeof date!=='undefined'&&d===date&&typeof data!=='undefined'&&data)return !!data.up;const a=(typeof archive!=='undefined'?archive:[]).find(x=>x.id===d);return !!(a&&a.up)}catch(e){return false}};
  window.kzLaterCancel=function(fn){const o=q.get(fn);if(o){clearTimeout(o);q.delete(fn)}};
  const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
  const key=i=>(i.getAttribute('src')||'')+'|'+(i.getAttribute('srcset')||'');
@@ -7635,7 +7637,8 @@ async function notify(p){if(!online())return null;const u=authUser();if(!u)retur
  catch(e){console.warn('[꿈자리] 알림 발송 오류',e);return null}}
 const md=d=>{const x=new Date(d+'T12:00:00');return `${x.getMonth()+1}월 ${x.getDate()}일`};
 function contiNote(d,w,re){const ment=String((w&&w.ment)||'');let songs=[];try{songs=kzSongs(ment.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)).map(c=>String(c.t||'').replace(/^\d+\s*[.)]\s*/,'').trim()).filter(Boolean)}catch(e){}if(!songs.length)songs=scoreSongs(((w&&w.scores)||[]).filter(Boolean)).map(x=>x.name).filter(Boolean);
- return {title:`${md(d)} 콘티 ${re?'수정':'등록'}`,body:songs.length?songs.slice(0,3).join(' · ')+(songs.length>3?' 외 '+(songs.length-3)+'곡':''):'콘티와 악보를 확인해 주세요'}}
+ let ask='';try{const p=(d===date&&data&&data.prac)||((archive||[]).find(x=>x.id===d)||{}).prac;if(!re&&!(p&&p.on===false)&&!(typeof isNoSvc==='function'&&isNoSvc(d)))ask=' · 토요 연습 참석 여부도 알려 주세요'}catch(e){}
+ return {title:`${md(d)} 콘티 ${re?'수정':'등록'}`,body:(songs.length?songs.slice(0,3).join(' · ')+(songs.length>3?' 외 '+(songs.length-3)+'곡':''):'콘티와 악보를 확인해 주세요')+ask}}
 function contiPush(d,w,re){try{setTimeout(()=>window.kzPrac&&kzPrac.syncTargets(d),1500)}catch(e){}return notify({type:'conti',...contiNote(d,w,re)})}
 const noticePush=n=>notify({type:'notice',title:`공지 · ${n.title||'새 공지'}`,body:String(n.body||'').slice(0,160)||'새 공지가 올라왔어요'});
 function eventPush(e){let w='';try{w=wd(e.date)}catch(x){}return notify({type:'event',...(e.rsvp?{force:true}:{}),title:`${e.rsvp?'참석 여부를 알려 주세요 · ':'일정 · '}${e.title||'새 일정'}`,body:[`${md(e.date)}${w?` (${w})`:''}`,e.time,e.place].filter(Boolean).join(' · ')})}
@@ -8771,6 +8774,7 @@ if(new Date().getDay()===0){
   const me_=mine&&ans[mine.n]?ans[mine.n].s:'',pct=list.length?Math.round((yes.length+no.length)/list.length*100):0;
   const chip=o=>{const s=ans[o.n]?ans[o.n].s:'';return `<li class="kr-p ${s||'wait'}" title="${esc(o.r.join(' · '))}${ans[o.n]&&ans[o.n].note?' · '+esc(ans[o.n].note):''}"><span class="kr-i">${s==='yes'?IC.check:s==='no'?IC.x:''}</span><b>${esc(o.n)}</b><small>${esc(o.r.join('·'))}</small></li>`};
   const alt=mine?(mine.r.includes('인도')?['lsw','대신 서기 부탁하기']:mine.r.includes('싱어')?['swap','불참·대타 신청하기']:mine.r.every(x=>x==='엔지니어')?['absx','엔지니어 불참 알리기']:['abs','세션 불참 알리기']):null;
+  if(!kzContiUp(d))return `<div class="kr"><div class="kr-h"><b>참석 확인</b><span class="kr-sum">콘티가 올라오면 받아요</span></div></div>`;
   return `<div class="kr"><div class="kr-h"><b>참석 확인</b><span class="kr-sum">${a?`${list.length}명 중 <em>${yes.length+no.length}명</em> 응답`:'불러오는 중…'}</span></div>
    ${a&&list.length?`<div class="kr-bar"><i class="yes" style="flex:${yes.length}"></i><i class="no" style="flex:${no.length}"></i><i class="wait" style="flex:${wait.length}"></i></div><div class="kr-leg"><span class="yes">갈 수 있어요 ${yes.length}</span><span class="no">어려워요 ${no.length}</span><span class="wait">아직 ${wait.length}</span></div>`:''}
    ${mine?`<div class="kr-me"><button type="button" class="kr-b yes ${me_==='yes'?'on':''}" data-rsvp="yes" ${busy?'disabled':''}>${IC.check}갈 수 있어요</button><button type="button" class="kr-b no ${me_==='no'?'on':''}" data-rsvp="no" ${busy?'disabled':''}>${IC.x}어려워요</button></div>${me_==='no'&&alt?`<button type="button" class="kr-alt" data-rgo="${alt[0]}">${alt[1]} ›</button>`:''}`:''}
@@ -10134,7 +10138,7 @@ html:root body #body .hm.hm-v13 .kh-song-card #khSongList:not(:has(*:nth-child(3
  const isNew=(a,n)=>!!a&&Number(a.at)>seenAt()&&n!==myName();
  function newCount(){let c=0;Object.values(PR).forEach(ans=>Object.entries(ans||{}).forEach(([n,a])=>{if(isNew(a,n))c++}));Object.values(EV).forEach(ans=>Object.entries(ans||{}).forEach(([n,a])=>{if(isNew(a,n))c++}));return c}
  const isStaff=()=>{const a=me();return !!a&&(a.id==='management'||['단장','인도자','선임싱어','선임세션'].includes(a.rank))};
- function pracItem(){try{const d=nextSun();if(typeof isNoSvc==='function'&&isNoSvc(d))return null;try{const p=window.kzSatPrac&&kzSatPrac.of(d);if(p&&p.on===false)return null}catch(_){}const list=(R().assigned?R().assigned(d):[]).filter(o=>!o.r.includes('인도'));const mine=list.find(o=>o.n===myName());return{kind:'prac',key:'prac',d,sat:shiftDate(d,-1),list,mine}}catch(e){return null}}
+ function pracItem(){try{const d=nextSun();if(typeof isNoSvc==='function'&&isNoSvc(d))return null;if(!kzContiUp(d))return null;/* 콘티가 올라온 뒤에만 참석 응답 */try{const p=window.kzSatPrac&&kzSatPrac.of(d);if(p&&p.on===false)return null}catch(_){}const list=(R().assigned?R().assigned(d):[]).filter(o=>!o.r.includes('인도'));const mine=list.find(o=>o.n===myName());return{kind:'prac',key:'prac',d,sat:shiftDate(d,-1),list,mine}}catch(e){return null}}
  function evItems(){try{return (typeof events!=='undefined'?events:[]).filter(e=>e&&e.rsvp&&e.date>=today()).sort((a,b)=>a.date<b.date?-1:1).slice(0,20)}catch(e){return []}}
  const until=e=>/^\d{4}-\d{2}-\d{2}$/.test(e.rsvpUntil||'')?e.rsvpUntil:shiftDate(e.date,-1);
  const uhm=e=>/^\d{2}:\d{2}$/.test(e.rsvpUntilTime||'')?e.rsvpUntilTime:'23:59',uat=e=>new Date(until(e)+'T'+uhm(e)+':00+09:00').getTime();
@@ -11595,7 +11599,7 @@ textarea.kf-ttx,input.kf-ttx{color:transparent!important;-webkit-text-fill-color
 (function(){
  const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let KB=null,kbP=null,hist=[],busy=false,aiOff=false;
- const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=93').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
+ const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=94').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
  const me=()=>{try{return (typeof authAccount==='function'&&authAccount())||{}}catch(e){return{}}};
  const mobile=()=>matchMedia('(max-width:820px)').matches;
  /* 화면 이동 */
