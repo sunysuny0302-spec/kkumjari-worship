@@ -9937,6 +9937,27 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
  setInterval(()=>{try{if(typeof view!=='undefined'&&need(view)){load();baseGo(view)}}catch(e){}},1500);
 })();
 </script>
+<script id="kz-lineup-sync">
+/* 콘티 글의 명단(인도 · 메인 · 세컨 · 드럼 · E.G · B.G · A.G · 싱어)을 일정표(로테이션 + 대타 · 교환 · 불참)대로 늘 맞춤
+   - '고정 멤버 자동 채우기'가 켜져 있으면: 콘티 글 화면을 열 때 · 일정표가 바뀔 때 · 업로드할 때 일정표 값으로 맞춤
+     (예전에는 처음 만들 때만 채워서, 그 뒤 일정이 바뀌거나 올라간 콘티를 불러오면 예전 이름이 남았음)
+   - 명단 줄을 직접 고치면 자동 채우기를 끄고 고친 대로 둠 */
+(function(){
+ const want=k=>k==='인도'?ldr:k==='싱어'?singersFor(date):((sessFill(date)||{})[k]||'');
+ const KS=()=>['인도',...LINES.filter(l=>l!=='인도'),'싱어'];
+ function sync(t){let x=String(t||'');for(const k of KS()){const v=want(k)||'';if(getLine(x,k)!==v||!new RegExp('^'+esc2(k)+'\\s*:','m').test(x))x=setLine(x,k,v)}return x}
+ window.kzLineupSync=sync;
+ const on=()=>{try{return autoFill&&canEdit&&!(typeof isNoSvc==='function'&&isNoSvc(date))}catch(e){return false}};
+ function apply(){if(!on()||wm==null)return false;const nx=sync(wm);if(nx===wm)return false;wm=nx;wmDirty=true;try{LS('wm:'+ldr,nx)}catch(e){}try{stat()}catch(e){}return true}
+ const baseMV=mentView;
+ mentView=function(){apply();const r=baseMV.apply(this,arguments);
+  try{const ta=document.getElementById('mt');if(ta&&on()){ta.addEventListener('input',()=>{if(!autoFill)return;if(sync(ta.value)!==ta.value){autoFill=false;LS('af','0');const c=document.getElementById('afs');if(c)c.checked=false;const m=document.querySelector('.afrow .aft .mu');if(m)m.textContent='꺼짐 · 모두 직접 선택해요';toast('명단을 직접 고쳐서 자동 채우기를 껐어요 · 다시 켜면 일정표대로 맞춰요')}})}}catch(e){}return r};
+ /* 일정표가 바뀌면(대타 · 교환 · 불참 · 로테이션) 보고 있는 콘티 글 명단도 맞춤 */
+ setInterval(()=>{try{if(typeof view==='undefined'||view!=='ment'||!on()||wm==null)return;const a=document.activeElement;if(a&&a.id==='mt')return;if(apply()){mentView();toast('일정표가 바뀌어서 콘티 명단을 맞췄어요')}}catch(e){}},2500);
+ /* 업로드 직전에도 맞춤 */
+ if(typeof uploadNow==='function'){const baseUp=uploadNow;uploadNow=async function(){try{apply()}catch(e){}return baseUp.apply(this,arguments)}}
+})();
+</script>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
 <script id="kz-pin-mask-s">/* iPhone '강력한 암호 사용' 팝업이 PIN 칸에 뜨지 않도록, 가리기 지원 브라우저에서는 password 대신 text 칸 + 점 가리기 */
 (function(){const ok=window.CSS&&CSS.supports&&(CSS.supports('-webkit-text-security','disc')||CSS.supports('text-security','disc'));
@@ -11770,7 +11791,7 @@ textarea.kf-ttx,input.kf-ttx{color:transparent!important;-webkit-text-fill-color
 (function(){
  const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let KB=null,kbP=null,hist=[],busy=false,aiOff=false;
- const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=99').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
+ const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=100').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
  const me=()=>{try{return (typeof authAccount==='function'&&authAccount())||{}}catch(e){return{}}};
  const mobile=()=>matchMedia('(max-width:820px)').matches;
  /* 화면 이동 */
