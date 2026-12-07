@@ -559,3 +559,22 @@ test('conti push schedule: only staff can schedule, sent once when due, skipped 
  /* 내려간 콘티는 보내지 않음 */
  clock=Date.UTC(2026,11,1,0,0);data.set('weeks/2026-12-06',{});await run(people[0],{action:'pushSchedule',date:'2026-12-06',at:clock+120000,title:'t'});clock+=200000;await run({system:true},{action:'pushDue'});assert.equal(pushed.length,1);assert.equal(data.get('_kzPushQ/conti_2026-12-06').status,'skip');
 });
+test('contiFind: staff find a week\'s scores in auto backups (newest first, no duplicates); others refused',async()=>{
+ const {createService}=require('../lib/community-service.cjs');
+ const people=[{id:'l1',name:'인도',rank:'인도자',status:'approved'},{id:'a1',name:'가',rank:'싱어',status:'approved'}];
+ const data=new Map();const snap=path=>({id:path.split('/').at(-1),exists:data.has(path),data:()=>data.get(path)});
+ const ref=path=>({path,id:path.split('/').at(-1),get:async()=>snap(path),set:async v=>data.set(path,v),collection:n=>({doc:k=>ref(path+'/'+n+'/'+k)})});
+ const col=n=>({doc:k=>ref(n+'/'+k),get:async()=>({docs:[...data.keys()].filter(k=>k.startsWith(n+'/')&&k.split('/').length===2).map(snap)})});
+ const db={collection:col,doc:p=>ref(p)};
+ const sc=[{name:'오 거룩한 밤',oaid:'o1',aid:'a1',seq:[{t:'V'}],marks:[],lay:null}];
+ const put=(id,at,weeks)=>{const j=JSON.stringify({data:{weeks}});data.set('_kzBackup/'+id,{at,chunks:2});data.set('_kzBackupChunks/'+id+'_0',{s:j.slice(0,10)});data.set('_kzBackupChunks/'+id+'_1',{s:j.slice(10)})};
+ put('202612010000',1,[{id:'2026-12-13',data:{up:5,ment:'m',scores:sc}}]);
+ put('202612060000',2,[{id:'2026-12-13',data:{up:5,ment:'m',scores:sc}}]);
+ put('202612070000',3,[{id:'2026-12-13',data:{up:9,ment:'m2',scores:[]}}]);
+ const run=createService({db,accounts:async()=>people,push:async()=>({}),now:()=>Date.now()});
+ await assert.rejects(run(people[1],{action:'contiFind',date:'2026-12-13'}),{status:403});
+ await assert.rejects(run(people[0],{action:'contiFind',date:'x'}),{status:400});
+ const r=await run(people[0],{action:'contiFind',date:'2026-12-13'});
+ assert.equal(r.items.length,1);assert.equal(r.items[0].at,2);assert.equal(r.items[0].scores[0].oaid,'o1');assert.equal(r.items[0].scores[0].seq[0].t,'V');
+ assert.equal((await run(people[0],{action:'contiFind',date:'2026-12-20'})).items.length,0);
+});

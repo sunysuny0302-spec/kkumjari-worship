@@ -5717,9 +5717,17 @@ for(const [ai,a] of (p.adds||[]).entries()){if(a.oaid)continue;if(!as)throw new 
 if(p.dirty||!p.aid){if(!as)throw new Error('이미지 저장소에 접근할 수 없어요');step=`${tag} 이미지 만드는 중`;setUp(step);const bl=await TO(smartBlob(compose(await withAdds(p),await loadImg(p.src))),45000,step);if(!bl)throw new Error('이미지를 만들지 못했어요');step=`${tag} 완성본 올리는 중`;setUp(step);p.aid=(await TO(as.upload(bl),90000,step)).id}
 }catch(e){console.error(e);fails.push({p,e:`${p.name||'악보'} (${step}): ${(e&&e.message)||(e&&e.code)||'알 수 없는 오류'}`})}}
 const ok=pages.filter(p=>p.aid&&p.oaid);
+/* 홈에 올라간 악보를 빈 목록·일부 목록으로 덮어쓰지 않음 (12/13 콘티 악보가 사라졌던 원인)
+   - 시트가 비어 있으면(올라간 콘티를 불러오지 않고 글만 고친 경우) 악보는 홈에 있는 그대로 두고 글만 바꿈
+   - 이미 올라간 콘티를 다시 올리다 악보가 하나라도 실패하면 홈은 건드리지 않음 */
+const oldSc=(data.scores||[]),prev0=data.prev||null,keepSc=!pages.length&&oldSc.length>0;
+if(!keepSc&&fails.length&&hadUp&&oldSc.length){lastFail=true;cfBox('홈 콘티는 그대로 뒀어요',[...new Set(fails.map(f=>f.e))].concat(['악보 '+fails.length+'장을 올리지 못해서, 홈에 있던 콘티(악보 '+oldSc.length+'장)를 바꾸지 않았어요. 잠시 뒤 다시 업로드해 주세요.']),'확인',false);return}
 step='홈에 저장';setUp('홈에 저장하는 중');
 const ment=wm!=null?wm:(data.ment!=null?data.ment:defMent(date));
-const nd={ment,by:ldr,up:Date.now(),scores:orderedScores(ok).map(p=>({...scoreMeta(p),name:p.name,aid:p.aid,oaid:p.oaid,seq:p.seq.map(q=>({t:q.t,c:q.c,bc:q.bc||q.c,b:q.b!==false,free:!!q.free,...(q.n?{n:q.n}:{})})),marks:p.marks.map(m=>({...m})),lay:p.lay?{...p.lay}:null,nw:p.nw||0,nh:p.nh||0,...(p.blank?{blank:true}:{}),...(addsOut(p).length?{adds:addsOut(p)}:{})}))};
+const nd={ment,by:keepSc?(data.by||ldr):ldr,up:Date.now(),scores:keepSc?JSON.parse(JSON.stringify(oldSc)):orderedScores(ok).map(p=>({...scoreMeta(p),name:p.name,aid:p.aid,oaid:p.oaid,seq:p.seq.map(q=>({t:q.t,c:q.c,bc:q.bc||q.c,b:q.b!==false,free:!!q.free,...(q.n?{n:q.n}:{})})),marks:p.marks.map(m=>({...m})),lay:p.lay?{...p.lay}:null,nw:p.nw||0,nh:p.nh||0,...(p.blank?{blank:true}:{}),...(addsOut(p).length?{adds:addsOut(p)}:{})}))};
+/* 직전 버전 보관: 악보가 바뀌면 바로 전 악보·송폼·글을 prev에 둠 (잘못 올려도 '악보 되살리기'로 되돌림) */
+if(oldSc.length&&!keepSc&&JSON.stringify(oldSc)!==JSON.stringify(nd.scores))nd.prev={scores:JSON.parse(JSON.stringify(oldSc)),ment:data.ment||'',up:data.up||0,by:data.by||'',at:Date.now()};
+else if(data.prev)nd.prev=data.prev;
 step='악보 원본 보관';await retainScoreOriginals([...(data.scores||[]),...ok]);
 clearTimeout(saveT);/* merge: 토요 연습(prac) 같은 다른 정보는 그대로 두고 콘티만 바꿈 */await TO(db.doc('weeks/'+date).set(nd,{merge:true}),45000,step);
 data=nd;wm=ment;lastKey=JSON.stringify([nd.scores,nd.ment]);setTimeout(()=>refreshStorage(true),1500);
@@ -5733,7 +5741,8 @@ await db.doc('library/'+p.oaid).set(patch,{merge:true});if(ex)Object.assign(ex,p
 
 let verify='';try{const chk=await TO(db.doc('weeks/'+date).get(),5000,'저장 확인');const cd=chk.exists&&chk.data();if(!cd||cd.up!==nd.up||(cd.scores||[]).length!==nd.scores.length||cd.ment!==nd.ment)verify='저장은 했는데 다시 읽어 보니 방금 올린 내용과 달라요'}catch(e){}
 const bad=new Set(fails.map(f=>f.p));pages.forEach(p=>{if(!bad.has(p))p.dirty=false});od=bad.size>0;wmDirty=false;LS('wm:'+ldr,null);
-if(as){const keep=new Set([...scoreOriginalIds(ok),...ok.flatMap(p=>[p.aid,p.oaid]),...archive.filter(a=>a.id!==date).flatMap(a=>(a.scores||[]).flatMap(x=>[x.aid,x.oaid])),...trash.flatMap(t=>((t.data||{}).scores||[]).flatMap(x=>[x.aid,x.oaid]))].filter(Boolean));
+if(as){const pv=(nd.prev&&nd.prev.scores)||[],pv0=(prev0&&prev0!==nd.prev&&prev0.scores)||[];pv0.forEach(x=>{if(x.aid)oldIds.add(x.aid)});
+const keep=new Set([...pv.flatMap(x=>[x.aid,x.oaid]),...(keepSc?oldSc.flatMap(x=>[x.aid,x.oaid]):[]),...scoreOriginalIds(ok),...ok.flatMap(p=>[p.aid,p.oaid]),...archive.filter(a=>a.id!==date).flatMap(a=>(a.scores||[]).flatMap(x=>[x.aid,x.oaid])),...trash.flatMap(t=>((t.data||{}).scores||[]).flatMap(x=>[x.aid,x.oaid]))].filter(Boolean));
 (async()=>{for(const id of oldIds){if(!keep.has(id)){try{await TO(as.delete(id),10000,'정리')}catch(e){}}}})()}
 if(fails.length||verify){lastFail=true;const rs=[...new Set(fails.map(f=>f.e))];if(verify)rs.push(verify);cfBox(fails.length?'콘티 글은 올렸지만 악보 '+fails.length+'장은 올리지 못했어요':'확인이 필요해요',rs.concat(fails.length?['이미지 저장은 편집(Editor) 권한이 있는 계정에서만 돼요. 권한을 확인하거나 편집자에게 요청해 주세요.']:[]),'확인',false)}
 else{loadedDate=date;if(manual){toast((hadUp?'재업로드했어요 ✓ 홈 콘티가 고친 내용으로 바뀌었어요':'업로드했어요 ✓')+' · 시트 내용은 그대로 남아 있어요');{/* 새 업로드는 항상 알림, 수정은 올린 사람이 고름 */const _d=date,_nd=nd;setTimeout(async()=>{/* 새 콘티 업로드는 항상 팀 전체 알림(지금 또는 예약) · 재업로드(수정)만 '조용히 두기' 가능 */const wh=await kzPushWhen({re:hadUp,date:_d});
@@ -6018,9 +6027,9 @@ function kzMentMismatch(mt){try{const nz=t=>String(kzStripKey(String(t||'').repl
  const mOnly=ms.filter(m=>!ss.some(x=>hit(m,x))),sOnly=ss.filter(x=>!ms.some(m=>hit(m,x)));if(!mOnly.length&&!sOnly.length)return null;
  return {ms,ss,mOnly,sOnly,none:mOnly.length===ms.length}}catch(e){return null}}
 async function uploadNow(){if(!canEdit||saving)return;/* 바뀐 게 없어도 다시 올릴 수 있음 (모음집 원본 다시 저장 등) */if(!dirty()){if(!pages.length)return;od=true}const mt=wm!=null?wm:defMent(date),wr=[];
-if(!mt.split('\n').some(x=>/^\d+\.\s*\S/.test(x)))wr.push('콘티에 곡 이름이 없어요');if(!getLine(mt,'인도'))wr.push('인도가 비어 있어요');if(!getLine(mt,'싱어'))wr.push('싱어가 비어 있어요');if(!pages.length)wr.push('악보가 없어요');
+if(!mt.split('\n').some(x=>/^\d+\.\s*\S/.test(x)))wr.push('콘티에 곡 이름이 없어요');if(!getLine(mt,'인도'))wr.push('인도가 비어 있어요');if(!getLine(mt,'싱어'))wr.push('싱어가 비어 있어요');if(!pages.length&&!(data.up&&(data.scores||[]).length))wr.push('악보가 없어요');
 {const mm=kzMentMismatch(mt);if(mm)wr.push(mm.none?`콘티의 곡(${mm.ms.join(', ')})이 악보(${mm.ss.join(', ')})와 하나도 안 맞아요 · 지난 콘티 곡이 그대로 남아 있는지 확인해 주세요 (콘티 화면의 '악보 곡명 넣기')`:`콘티 곡과 악보가 달라요${mm.mOnly.length?` · 콘티에만: ${mm.mOnly.join(', ')}`:''}${mm.sOnly.length?` · 악보에만: ${mm.sOnly.join(', ')}`:''}`)}
-if(data.up&&loadedDate!==date)wr.push(`이미 홈에 올라간 콘티(악보 ${(data.scores||[]).length}장)가 있어요 · 지금 내용으로 교체돼요`);
+if(data.up&&loadedDate!==date){if(!pages.length&&(data.scores||[]).length)wr.push(`시트에 악보가 없어서 홈 악보 ${(data.scores||[]).length}장은 그대로 두고 콘티 글만 바꿔요`);else wr.push(`이미 홈에 올라간 콘티(악보 ${(data.scores||[]).length}장)가 있어요 · 지금 내용으로 교체돼요`)}
 if(wr.length&&!await cfBox(wr.length===1&&wr[0].startsWith('이미')?'홈의 콘티를 교체할까요?':'이대로 홈에 올릴까요?',wr,wr.length===1&&wr[0].startsWith('이미')?'교체해서 업로드':'그래도 업로드'))return;await saveAll(true)}
 
 /* ---------- 회의록 ---------- */
@@ -9843,6 +9852,65 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
 .oe-jn-ll small{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);color:#fff;font-size:10.5px;border-radius:6px;padding:1px 5px}
 .oe-jn-none{grid-column:1/-1;text-align:center;color:var(--mu,#8a7a6c);font-size:13px;padding:16px}
 </style>
+<script id="kz-conti-recover">
+/* ===== 콘티 악보 되살리기 =====
+   글은 올라가 있는데 악보가 0장인 콘티(빈 시트로 다시 올려 악보 목록이 지워진 경우)를 되살림.
+   찾는 곳: ① 콘티 문서의 직전 버전(prev) ② 서버 자동 백업 ③ 이 기기의 작업 시트 기록 ④ 모음집 원본(곡 이름으로 · 송폼 표시 없음)
+   고르면 그 악보·송폼을 시트로 불러와 완성본을 다시 만들어 홈에 올림 (알림은 안 보냄) */
+(function(){
+ const E=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const can=()=>{try{return !!db&&(isManagementAccount()||canLeaderEdit())}catch(e){return false}};
+ const broken=()=>{try{return can()&&data&&data.up&&String(data.ment||'').trim()&&!(data.scores||[]).length}catch(e){return false}};
+ const nz=t=>String(t||'').normalize('NFC').replace(/\([^)]*\)|\[[^\]]*\]/g,'').replace(/[^0-9A-Za-z가-힣]/g,'').toLowerCase();
+ const when=t=>{if(!t)return '';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+ const names=sc=>[...new Set((sc||[]).map(x=>x.name||'').filter(Boolean))];
+ async function fromDrafts(d){const out=[];try{const db0=await new Promise((r,j)=>{const q=indexedDB.open('kzDraftsV1',1);q.onupgradeneeded=()=>q.result.createObjectStore('d');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
+   const all=await new Promise(r=>{const res=[];try{const c=db0.transaction('d').objectStore('d').openCursor();c.onsuccess=()=>{const k=c.result;if(k){res.push(k.value);k.continue()}else r(res)};c.onerror=()=>r(res)}catch(e){r(res)}});
+   for(const v of all){if(!v||v.date!==d||!Array.isArray(v.pages))continue;const sc=v.pages.filter(p=>p.oaid&&!p.blank||p.blank&&(p.adds||[]).some(a=>a.oaid)).map(p=>({songId:p.songId,pageNo:p.pageNo,key:p.key,name:p.name,aid:null,oaid:p.oaid,seq:p.seq||[],marks:p.marks||[],lay:p.lay||null,nw:p.nw||0,nh:p.nh||0,...(p.blank?{blank:true}:{}),...((p.adds||[]).length?{adds:p.adds.filter(a=>a.oaid).map(a=>({k:a.k,oaid:a.oaid,nw:a.nw||0,nh:a.nh||0,lay:a.lay||null}))}:{})}));
+    if(sc.length)out.push({from:'draft',at:v.at||0,scores:sc})}}catch(e){}return out}
+ function fromLibrary(ment){try{const L=(typeof libItems==='function'?libItems():library||[]).filter(e=>e&&e.oaid),songs=kzSongs(String(ment||'').split('\n'));const sc=[];
+   for(const c of songs){const t=String(c.t||'').replace(/^\d+\s*[.)]\s*/,'');for(const part of t.split(/\s*(?:&|\+|→|\/)\s*/)){const k=nz(part);if(!k)continue;
+     const hit=L.filter(e=>{const n=nz(e.name);return n&&(n===k||n.includes(k)||k.includes(n))}).sort((a,b)=>(!!a.hidden-!!b.hidden)||((b.at||0)-(a.at||0)));if(!hit.length)continue;
+     const g=hit[0].songId?L.filter(e=>e.songId===hit[0].songId&&!!e.hidden===!!hit[0].hidden).sort((a,b)=>scoreMeta(a).pageNo-scoreMeta(b).pageNo):[hit[0]];
+     g.forEach(e=>sc.push({...scoreMeta(e),name:e.name,aid:null,oaid:e.oaid,seq:[],marks:[],lay:null,nw:e.nw||0,nh:e.nh||0}))}}
+   return sc.length?[{from:'library',at:0,scores:sc}]:[]}catch(e){return[]}}
+ async function find(d){const c=[];if(data.prev&&(data.prev.scores||[]).length)c.push({from:'prev',at:data.prev.at||data.prev.up||0,up:data.prev.up,scores:data.prev.scores});
+  try{const r=await kzRsvp.api({action:'contiFind',date:d});(r&&r.items||[]).forEach(x=>c.push(x))}catch(e){console.warn('[꿈자리] 백업 찾기',e)}
+  (await fromDrafts(d)).forEach(x=>c.push(x));if(!c.length)fromLibrary(data.ment).forEach(x=>c.push(x));return c}
+ const LBL={prev:'직전 업로드',backup:'서버 자동 백업',draft:'이 기기 작업 시트',library:'모음집 원본 (송폼 표시 없음)'};
+ async function restore(cand){const d=date;if(typeof saving!=='undefined'&&saving)return toast('저장 중이에요 · 잠시 뒤 다시 눌러 주세요');
+  const by0=data.by||cand.by||'';data.scores=JSON.parse(JSON.stringify(cand.scores)).map(x=>({...x,aid:null}));
+  loadUploaded();pages.forEach(p=>{p.dirty=true;p.aid=null});od=true;
+  const ce=canEdit;canEdit=true;try{await saveAll(false)}finally{canEdit=ce}
+  if(lastFail)return toast('되살리지 못했어요 · 잠시 뒤 다시 눌러 주세요');
+  try{if(by0&&data.by!==by0){await db.doc('weeks/'+d).set({by:by0},{merge:true});data.by=by0}}catch(e){}
+  toast(`악보 ${pages.length}장을 되살렸어요 ✓`);try{kzLater(kzRedraw)}catch(e){try{render()}catch(_){}}}
+ async function open(){if(!broken())return;const o=document.createElement('div');o.className='kf-ov kzrc-ov';
+  o.innerHTML=`<div class="kf-sheet kzrc" role="dialog" aria-modal="true" aria-label="악보 되살리기"><div class="kzrc-h"><b>악보 되살리기</b><button type="button" class="kzrc-x" aria-label="닫기">✕</button></div><p class="kzrc-d">${E(fmtD(date))} 콘티 악보를 찾는 중이에요…</p><div class="kzrc-l"></div></div>`;
+  document.body.append(o);const cl=()=>o.remove();o.querySelector('.kzrc-x').onclick=cl;o.addEventListener('click',e=>{if(e.target===o)cl()});
+  const c=await find(date),l=o.querySelector('.kzrc-l'),dsc=o.querySelector('.kzrc-d');
+  if(!c.length){dsc.textContent='되살릴 기록을 찾지 못했어요. 송폼을 만든 기기(PC·폰)에서 앱을 열고 이 버튼을 눌러 보세요.';return}
+  dsc.innerHTML='찾은 기록이에요. 고르면 그 악보와 송폼으로 홈 콘티를 다시 만들어요 <small>(알림은 안 가요)</small>';
+  l.innerHTML=c.map((x,i)=>`<button type="button" data-rc="${i}"><span class="kzrc-s">${E(LBL[x.from]||x.from)}${x.at?` · ${E(when(x.at))}`:''}</span><b>악보 ${x.scores.length}장</b><small>${E(names(x.scores).join(', ')||'')}</small></button>`).join('');
+  l.querySelectorAll('[data-rc]').forEach(b=>b.onclick=async()=>{l.querySelectorAll('button').forEach(z=>z.disabled=true);b.querySelector('b').textContent='되살리는 중…';try{await restore(c[+b.dataset.rc])}finally{cl()}})}
+ window.kzContiRecover=open;
+ function paint(){let bar=document.getElementById('kzRcBar');const on=broken();if(!on){if(bar)bar.remove();return}
+  if(!bar){bar=document.createElement('div');bar.id='kzRcBar';bar.innerHTML=`<span></span><button type="button">악보 되살리기</button>`;bar.querySelector('button').onclick=open;document.body.append(bar)}
+  {const d=new Date(date+'T12:00:00');bar.querySelector('span').textContent=`${d.getMonth()+1}/${d.getDate()} 콘티 악보가 0장이에요`}}
+ setInterval(paint,3000);setTimeout(paint,1500);
+})();
+</script>
+<style id="kz-conti-recover-css">
+#kzRcBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:9000;display:flex;align-items:center;gap:10px;background:#fff4ea;border:1.5px solid #e2a77c;color:#7a3a12;border-radius:14px;padding:8px 8px 8px 14px;box-shadow:0 8px 24px rgba(120,60,20,.18);font-size:13px;font-weight:700;max-width:calc(100vw - 24px);width:max-content}
+#kzRcBar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#kzRcBar button{border:0;border-radius:10px;background:#b4612c;color:#fff;font:inherit;font-weight:800;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.kzrc{max-width:460px;padding:16px 18px 18px!important}.kzrc-h{display:flex;justify-content:space-between;align-items:center}.kzrc-h b{font-size:17px}
+.kzrc-x{border:0;background:none;font-size:18px;cursor:pointer;color:var(--mu,#8a7a6c)}
+.kzrc-d{font-size:13px;color:var(--mu,#7a6a5c);margin:8px 0 12px;line-height:1.5}
+.kzrc-l{display:flex;flex-direction:column;gap:8px}
+.kzrc-l button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:1.5px solid #eadcca;background:#fff;border-radius:12px;padding:11px 13px;font:inherit;cursor:pointer;color:#2b211a}
+.kzrc-l button:hover{border-color:#b4612c}.kzrc-s{font-size:12px;font-weight:800;color:#a5501f}.kzrc-l b{font-size:14.5px}.kzrc-l small{font-size:12px;color:var(--mu,#7a6a5c);line-height:1.4}
+</style>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
 <script id="kz-pin-mask-s">/* iPhone '강력한 암호 사용' 팝업이 PIN 칸에 뜨지 않도록, 가리기 지원 브라우저에서는 password 대신 text 칸 + 점 가리기 */
 (function(){const ok=window.CSS&&CSS.supports&&(CSS.supports('-webkit-text-security','disc')||CSS.supports('text-security','disc'));
@@ -11676,7 +11744,7 @@ textarea.kf-ttx,input.kf-ttx{color:transparent!important;-webkit-text-fill-color
 (function(){
  const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let KB=null,kbP=null,hist=[],busy=false,aiOff=false;
- const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=96').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
+ const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=97').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
  const me=()=>{try{return (typeof authAccount==='function'&&authAccount())||{}}catch(e){return{}}};
  const mobile=()=>matchMedia('(max-width:820px)').matches;
  /* 화면 이동 */
