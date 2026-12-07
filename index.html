@@ -9876,7 +9876,7 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
    return sc.length?[{from:'library',at:0,scores:sc}]:[]}catch(e){return[]}}
  async function find(d){const c=[];if(data.prev&&(data.prev.scores||[]).length)c.push({from:'prev',at:data.prev.at||data.prev.up||0,up:data.prev.up,scores:data.prev.scores});
   try{const r=await kzRsvp.api({action:'contiFind',date:d});(r&&r.items||[]).forEach(x=>c.push(x))}catch(e){console.warn('[꿈자리] 백업 찾기',e)}
-  (await fromDrafts(d)).forEach(x=>c.push(x));if(!c.length)fromLibrary(data.ment).forEach(x=>c.push(x));return c}
+  (await fromDrafts(d)).forEach(x=>c.push(x));fromLibrary(data.ment).forEach(x=>c.push(x));return c}
  const LBL={prev:'직전 업로드',backup:'서버 자동 백업',draft:'이 기기 작업 시트',library:'모음집 원본 (송폼 표시 없음)'};
  async function restore(cand){const d=date;if(typeof saving!=='undefined'&&saving)return toast('저장 중이에요 · 잠시 뒤 다시 눌러 주세요');
   const by0=data.by||cand.by||'';data.scores=JSON.parse(JSON.stringify(cand.scores)).map(x=>({...x,aid:null}));
@@ -9911,6 +9911,21 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
 .kzrc-l button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:1.5px solid #eadcca;background:#fff;border-radius:12px;padding:11px 13px;font:inherit;cursor:pointer;color:#2b211a}
 .kzrc-l button:hover{border-color:#b4612c}.kzrc-s{font-size:12px;font-weight:800;color:#a5501f}.kzrc-l b{font-size:14.5px}.kzrc-l small{font-size:12px;color:var(--mu,#7a6a5c);line-height:1.4}
 </style>
+<script id="kz-auto-load">
+/* 올라간 콘티는 어느 기기에서든 그대로 이어서 고치게: 인도자 시트·콘티 글 화면을 열 때
+   이 기기에 작업 중인 시트가 없으면 홈에 올라간 악보·송폼·글을 시트로 먼저 불러옴
+   (예전에는 빈 시트 + 기본 양식으로 시작해서, 글만 고쳐 올리면 악보가 사라지는 일이 생겼음)
+   이 기기에서 직접 쓰던 콘티 글 임시 저장본이 있으면 글은 그것을 살림 */
+(function(){
+ function need(v){try{if(!['edit','ment'].includes(v)||typeof editForView!=='function'||!editForView(v)||saving)return false;
+   return !!(data&&data.up&&(data.scores||[]).length&&!pages.length&&loadedDate!==date)}catch(e){return false}}
+ function load(){let dr=null;try{dr=LS('wm:'+ldr)}catch(e){}loadUploaded();if(dr&&dr.trim()&&dr!==data.ment){wm=dr;wmDirty=true}
+  toast(`홈에 올라간 ${fmtD(date)} 콘티를 불러왔어요 · 고친 뒤 업로드하면 홈이 바뀌어요`)}
+ const baseGo=window.go;window.go=function(v){try{if(need(v))load()}catch(e){}return baseGo.apply(this,arguments)};
+ /* 화면을 연 뒤에 콘티 정보가 도착한 경우 */
+ setInterval(()=>{try{if(typeof view!=='undefined'&&need(view)){load();baseGo(view)}}catch(e){}},1500);
+})();
+</script>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
 <script id="kz-pin-mask-s">/* iPhone '강력한 암호 사용' 팝업이 PIN 칸에 뜨지 않도록, 가리기 지원 브라우저에서는 password 대신 text 칸 + 점 가리기 */
 (function(){const ok=window.CSS&&CSS.supports&&(CSS.supports('-webkit-text-security','disc')||CSS.supports('text-security','disc'));
@@ -11744,7 +11759,7 @@ textarea.kf-ttx,input.kf-ttx{color:transparent!important;-webkit-text-fill-color
 (function(){
  const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let KB=null,kbP=null,hist=[],busy=false,aiOff=false;
- const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=97').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
+ const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=98').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
  const me=()=>{try{return (typeof authAccount==='function'&&authAccount())||{}}catch(e){return{}}};
  const mobile=()=>matchMedia('(max-width:820px)').matches;
  /* 화면 이동 */
@@ -13297,15 +13312,15 @@ html:root body,html:root[data-season] body{background-image:none!important;backg
  const who=()=>{try{return (authAccount()||{}).id||'anon'}catch(e){return 'anon'}};
  const KEY=L=>'ws:'+who()+':'+L;
  const toData=async src=>{if(!src)return '';if(String(src).startsWith('data:'))return src;if(String(src).startsWith('blob:')){try{const b=await (await fetch(src)).blob();return await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>r('');f.readAsDataURL(b)})}catch(e){return ''}}return ''};
- let T=null,restoring=false;
+ let T=null,restoring=false,cleared=false;
  async function save(){if(restoring||typeof ldr==='undefined')return;const L=ldr,ps=pages.slice();
-  try{const hasWork=ps.length||(wm!=null&&wmDirty);if(!hasWork){await del(KEY(L));return}
+  try{const hasWork=ps.length||(wm!=null&&wmDirty);/* 비어 있을 때는 '새 시트'로 직접 비운 경우에만 지움 (앱을 막 열어 아직 안 불러온 빈 시트가 기록을 지우지 않게) */if(!hasWork){if(cleared){cleared=false;await del(KEY(L))}return}cleared=false;
    const out={v:1,at:Date.now(),date,cur,od,wm,wmDirty,loadedDate:typeof loadedDate!=='undefined'?loadedDate:null,pages:await Promise.all(ps.map(async p=>({songId:p.songId,pageNo:p.pageNo,key:p.key,name:p.name,blank:!!p.blank,aid:p.aid,oaid:p.oaid,src:p.oaid?'':await toData(p.src),seq:p.seq,marks:p.marks,lay:p.lay,nw:p.nw,nh:p.nh,dirty:!!p.dirty,titleRenamed:!!p.titleRenamed,pageMetaDirty:!!p.pageMetaDirty,
     adds:await Promise.all((p.adds||[]).map(async a=>({k:a.k,oaid:a.oaid,nw:a.nw,nh:a.nh,lay:a.lay,src:a.oaid?'':await toData(a.src)})))})))};
    if(L!==ldr)return;await put(KEY(L),out)}catch(e){console.warn('[꿈자리] 작업 보관 실패',e)}}
  const later=()=>{clearTimeout(T);T=setTimeout(save,700)};
  window.sched=function(){later()};
- const baseClear=clearWorkspace;window.clearWorkspace=function(){const r=baseClear.apply(this,arguments);later();return r};
+ const baseClear=clearWorkspace;window.clearWorkspace=function(){const r=baseClear.apply(this,arguments);cleared=true;later();return r};
  document.addEventListener('input',e=>{if(typeof view!=='undefined'&&(view==='edit'||view==='ment'))later()},true);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(T);save()}});
  addEventListener('pagehide',()=>{clearTimeout(T);save()});
