@@ -8790,7 +8790,11 @@ if(new Date().getDay()===0){
   if(!u){let all={};try{all=JSON.parse(localStorage.getItem('kzRsvpDemo')||'{}')}catch(e){}const a=all[body.date]||{},n=myName()||me||'나';if(body.action==='rsvpSet'){if(body.s)a[n]={s:body.s,at:Date.now()};else delete a[n];all[body.date]=a;try{localStorage.setItem('kzRsvpDemo',JSON.stringify(all))}catch(e){}}return{date:body.date,answers:a}}
   const r=await fetch('/api/community',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await u.getIdToken()},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'연결하지 못했어요');return j}
  function assigned(d){const out=[],add=(n,r)=>{if(!n)return;let x=out.find(o=>o.n===n);if(!x){x={n,r:[]};out.push(x)}if(!x.r.includes(r))x.r.push(r)};
-  try{add(ldrOf(d),'인도')}catch(e){}try{String(singersFor(d)||'').split(',').map(s=>s.trim()).filter(Boolean).forEach(n=>add(n,'싱어'))}catch(e){}try{Object.entries(sessFill(d)||{}).forEach(([sl,n])=>add(n,slotLbl(sl)))}catch(e){}try{(window.kzEngOn?kzEngOn(d):[]).forEach(n=>add(n,'엔지니어'))}catch(e){}return out}
+  try{add(ldrOf(d),'인도')}catch(e){}try{String(singersFor(d)||'').split(',').map(s=>s.trim()).filter(Boolean).forEach(n=>add(n,'싱어'))}catch(e){}try{Object.entries(sessFill(d)||{}).forEach(([sl,n])=>add(n,slotLbl(sl)))}catch(e){}try{(window.kzEngOn?kzEngOn(d):[]).forEach(n=>add(n,'엔지니어'))}catch(e){}
+   /* 올라간 콘티 글의 '싱어 :' 줄에 직접 적은 팀원도 그 주 싱어로 (로테이션·대타 없이 글에만 적으면 참석 명단·알림에서 빠지던 문제) */
+   try{const mt=d===date&&data&&data.up?data.ment:((archive||[]).find(a=>a.id===d&&a.up)||{}).ment,known=new Set((members||[]).map(m=>m.name)),ld=out.filter(o=>o.r.includes('인도')).map(o=>o.n);
+    String(getLine(String(mt||''),'싱어')||'').split(/[,，·\/、\s]+/).map(x=>x.replace(/[()\[\]]/g,'').trim()).filter(n=>n&&(known.has(n)||(typeof kzIdByName==='function'&&kzIdByName(n)))&&!ld.includes(n)).forEach(n=>add(n,'싱어'))}catch(e){}
+   return out}
  function songsOf(d){try{if(d===date&&data&&data.up){const s=scoreSongs(data.scores||[]).map(x=>{const k=kzSongKeyStr(x,data.scores||[]);return (x.name||'제목 없음')+(k?'\u0001'+k:'')});if(s.length)return s;return String(data.ment||'').split(/\r?\n/).map(x=>x.trim()).filter(x=>/^\d+\s*[.)]\s*\S/.test(x)).map(x=>x.replace(/^\d+\s*[.)]\s*/,''))}}catch(e){}return []}
  const josa=(w,a,b)=>{const c=String(w).charCodeAt(String(w).length-1)-0xAC00;return w+(c>=0&&c<11172&&c%28?a:b)};
  function nextDuty(d,n){for(let k=1;k<=8;k++){const x=shiftDate(d,7*k),me_=assigned(x).find(o=>o.n===n);if(me_)return{d:x,r:me_.r}}return null}
