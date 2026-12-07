@@ -8791,9 +8791,16 @@ if(new Date().getDay()===0){
   const r=await fetch('/api/community',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await u.getIdToken()},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'연결하지 못했어요');return j}
  function assigned(d){const out=[],add=(n,r)=>{if(!n)return;let x=out.find(o=>o.n===n);if(!x){x={n,r:[]};out.push(x)}if(!x.r.includes(r))x.r.push(r)};
   try{add(ldrOf(d),'인도')}catch(e){}try{String(singersFor(d)||'').split(',').map(s=>s.trim()).filter(Boolean).forEach(n=>add(n,'싱어'))}catch(e){}try{Object.entries(sessFill(d)||{}).forEach(([sl,n])=>add(n,slotLbl(sl)))}catch(e){}try{(window.kzEngOn?kzEngOn(d):[]).forEach(n=>add(n,'엔지니어'))}catch(e){}
-   /* 올라간 콘티 글의 '싱어 :' 줄에 직접 적은 팀원도 그 주 싱어로 (로테이션·대타 없이 글에만 적으면 참석 명단·알림에서 빠지던 문제) */
-   try{const mt=d===date&&data&&data.up?data.ment:((archive||[]).find(a=>a.id===d&&a.up)||{}).ment,known=new Set((members||[]).map(m=>m.name)),ld=out.filter(o=>o.r.includes('인도')).map(o=>o.n);
-    String(getLine(String(mt||''),'싱어')||'').split(/[,，·\/、\s]+/).map(x=>x.replace(/[()\[\]]/g,'').trim()).filter(n=>n&&(known.has(n)||(typeof kzIdByName==='function'&&kzIdByName(n)))&&!ld.includes(n)).forEach(n=>add(n,'싱어'))}catch(e){}
+   /* 올라간 콘티 글이 그 주 실제 명단: 글에 적힌 세션(메인·세컨·드럼·E.G·B.G·A.G)·싱어가 일정표보다 우선
+      (일정표와 글이 다르면 글에 적힌 사람이 토요 연습 참석 대상 · 줄이 비어 있으면 그 파트는 일정표대로 · 팀원/계정이 아닌 이름은 제외) */
+   try{const mt=String((d===date&&data&&data.up?data.ment:((archive||[]).find(a=>a.id===d&&a.up)||{}).ment)||'');
+    if(mt){const known=new Set((members||[]).map(m=>m.name)),ok=n=>n&&(known.has(n)||(typeof kzIdByName==='function'&&kzIdByName(n)));
+     const names=l=>String(getLine(mt,l)||'').split(/[,，·\/、\s]+/).map(x=>x.replace(/[()\[\]]/g,'').trim()).filter(Boolean);
+     const SES=['메인','세컨','드럼','E.G','B.G','A.G'],sesOn=SES.some(l=>names(l).length),singOn=names('싱어').length>0;
+     const isSes=r=>r!=='인도'&&r!=='싱어'&&r!=='엔지니어';
+     if(sesOn||singOn){for(const x of out)x.r=x.r.filter(r=>!(sesOn&&isSes(r))&&!(singOn&&r==='싱어'));for(let k=out.length-1;k>=0;k--)if(!out[k].r.length)out.splice(k,1)}
+     if(sesOn)SES.forEach(l=>names(l).filter(ok).forEach(n=>add(n,slotLbl(l))));
+     if(singOn)names('싱어').filter(ok).forEach(n=>add(n,'싱어'))}}catch(e){}
    return out}
  function songsOf(d){try{if(d===date&&data&&data.up){const s=scoreSongs(data.scores||[]).map(x=>{const k=kzSongKeyStr(x,data.scores||[]);return (x.name||'제목 없음')+(k?'\u0001'+k:'')});if(s.length)return s;return String(data.ment||'').split(/\r?\n/).map(x=>x.trim()).filter(x=>/^\d+\s*[.)]\s*\S/.test(x)).map(x=>x.replace(/^\d+\s*[.)]\s*/,''))}}catch(e){}return []}
  const josa=(w,a,b)=>{const c=String(w).charCodeAt(String(w).length-1)-0xAC00;return w+(c>=0&&c<11172&&c%28?a:b)};
@@ -11763,7 +11770,7 @@ textarea.kf-ttx,input.kf-ttx{color:transparent!important;-webkit-text-fill-color
 (function(){
  const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let KB=null,kbP=null,hist=[],busy=false,aiOff=false;
- const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=98').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
+ const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=99').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
  const me=()=>{try{return (typeof authAccount==='function'&&authAccount())||{}}catch(e){return{}}};
  const mobile=()=>matchMedia('(max-width:820px)').matches;
  /* 화면 이동 */
