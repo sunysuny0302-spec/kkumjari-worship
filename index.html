@@ -9942,7 +9942,14 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
    return !!(data&&data.up&&(data.scores||[]).length&&!pages.length&&loadedDate!==date)}catch(e){return false}}
  function load(){let dr=null;try{dr=LS('wm:'+ldr)}catch(e){}loadUploaded();if(dr&&dr.trim()&&dr!==data.ment){wm=dr;wmDirty=true}
   toast(`홈에 올라간 ${fmtD(date)} 콘티를 불러왔어요 · 고친 뒤 업로드하면 홈이 바뀌어요`)}
- const baseGo=window.go;window.go=function(v){try{if(need(v))load()}catch(e){}return baseGo.apply(this,arguments)};
+ /* 시트에 들어갈 때: 기기 사본(오프라인 캐시)으로 먼저 그렸다가 서버 최신본이 오면 다시 그려 화면이 두 번 바뀌던 것 →
+    서버 최신본을 먼저 받아(최대 2.5초) 그걸로 한 번만 그림 */
+ let going=false;
+ async function fresh(){const d0=date;try{const g=await Promise.race([db.doc('weeks/'+d0).get({source:'server'}),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),2500))]);
+   if(d0!==date||!g)return;const d=g.exists?JSON.parse(JSON.stringify(g.data())):{};if(!Array.isArray(d.scores))d.scores=[];if(d.ment===undefined)d.ment=null;d.ment=normHead(d.ment);
+   const k=JSON.stringify([d.scores,d.ment]);if(k!==lastKey||(d.up||0)!==(data.up||0)){data=d;lastKey=k}}catch(e){}}
+ const baseGo=window.go;window.go=function(v){try{if(need(v)){if(going)return;going=true;const args=arguments,self=this;
+   fresh().then(()=>{going=false;try{if(need(v))load()}catch(e){}baseGo.apply(self,args)});return}}catch(e){going=false}return baseGo.apply(this,arguments)};
  /* 화면을 연 뒤에 콘티 정보가 도착한 경우 */
  setInterval(()=>{try{if(typeof view!=='undefined'&&need(view)){load();baseGo(view)}}catch(e){}},1500);
  /* 시트가 어느 업로드 버전에서 왔는지 기억 → 다른 기기에서 더 새로 올리면, 여기서 고친 게 없을 때 시트를 새 버전으로 바꿈
