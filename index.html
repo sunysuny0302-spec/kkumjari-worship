@@ -5265,7 +5265,8 @@ function scoreSongs(list){const seen=new Set();return orderedScores(list).filter
 function scoreSongNames(list){return scoreSongs(list).map(x=>x.name||'제목 없음')}
 /* 페이지 목록에서 각 장이 몇 번째 곡인지 (1부터) */
 function scoreSongNumbers(list){const keys=new Map();return list.map((x,i)=>{const k=x.songId||'single:'+i;if(!keys.has(k))keys.set(k,keys.size+1);return keys.get(k)})}
-function mkPage(x){const p={...scoreMeta(x),blank:!!x.blank,name:x.name||'',aid:x.aid||null,oaid:x.oaid||null,src:x.src||(x.oaid?BLOB(x.oaid):''),seq:x.seq||[],marks:x.marks||[],dirty:!!x.dirty,nw:x.nw||0,nh:x.nh||0,lay:x.lay?{...x.lay}:null};p.adds=(x.adds||[]).map(a=>mkAdd(a));p.legacy=!p.lay&&!!(x.oaid||x.aid);p.h=[JSON.stringify({seq:p.seq,marks:p.marks,lay:p.lay,adds:p.adds.map(a=>({k:a.k,oaid:a.oaid,nw:a.nw,nh:a.nh,lay:a.lay}))})];p.hi=0;return p}
+/* 마커·순서는 복사해서 씀: 콘티 데이터와 같은 목록을 쓰면 예전 형식 장의 마커 변환이 콘티 데이터까지 바꿔, 시트를 다시 불러올 때 한 번 더 변환돼 위치가 틀어졌음 */
+function mkPage(x){const cpj=v=>JSON.parse(JSON.stringify(v));const p={...scoreMeta(x),blank:!!x.blank,name:x.name||'',aid:x.aid||null,oaid:x.oaid||null,src:x.src||(x.oaid?BLOB(x.oaid):''),seq:cpj(x.seq||[]),marks:cpj(x.marks||[]),dirty:!!x.dirty,nw:x.nw||0,nh:x.nh||0,lay:x.lay?{...x.lay}:null};p.adds=(x.adds||[]).map(a=>mkAdd(a));p.legacy=!p.lay&&!!(x.oaid||x.aid);p.h=[JSON.stringify({seq:p.seq,marks:p.marks,lay:p.lay,adds:p.adds.map(a=>({k:a.k,oaid:a.oaid,nw:a.nw,nh:a.nh,lay:a.lay}))})];p.hi=0;return p}
 /* 한 장(시트)에 함께 붙인 추가 악보: 각자 원본(oaid)과 위치·자르기(lay)를 따로 가진다 */
 const ASRC=new Map(),AOID=new Map();
 function mkAdd(a){const k=a.k||('a'+Math.random().toString(36).slice(2,9)),oaid=a.oaid||AOID.get(k)||null,src=a.src||ASRC.get(k)||(oaid?BLOB(oaid):'');if(a.src)ASRC.set(k,a.src);return{k,oaid,src,nw:a.nw||0,nh:a.nh||0,lay:a.lay?{...a.lay}:null}}
