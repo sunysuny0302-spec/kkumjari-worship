@@ -9902,12 +9902,12 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
   if(lastFail)return toast('되살리지 못했어요 · 잠시 뒤 다시 눌러 주세요');
   try{if(by0&&data.by!==by0){await db.doc('weeks/'+d).set({by:by0},{merge:true});data.by=by0}}catch(e){}
   try{delete miss[d+'|'+data.up]}catch(e){}toast(`악보 ${pages.length}장을 되살렸어요 ✓`);try{kzLater(kzRedraw)}catch(e){try{render()}catch(_){}}}
- async function open(){if(!broken())return;const o=document.createElement('div');o.className='kf-ov kzrc-ov';
+ async function open(){try{if(!can()||!data||!data.up)return toast('홈에 올라간 콘티가 있을 때 쓸 수 있어요')}catch(e){return}const o=document.createElement('div');o.className='kf-ov kzrc-ov';
   o.innerHTML=`<div class="kf-sheet kzrc" role="dialog" aria-modal="true" aria-label="악보 되살리기"><div class="kzrc-h"><b>악보 되살리기</b><button type="button" class="kzrc-x" aria-label="닫기">✕</button></div><p class="kzrc-d">${E(fmtD(date))} 콘티 악보를 찾는 중이에요…</p><div class="kzrc-l"></div></div>`;
   document.body.append(o);const cl=()=>o.remove();o.querySelector('.kzrc-x').onclick=cl;o.addEventListener('click',e=>{if(e.target===o)cl()});
   const c=await find(date),l=o.querySelector('.kzrc-l'),dsc=o.querySelector('.kzrc-d');
-  if(!c.length){dsc.textContent='되살릴 기록을 찾지 못했어요. 송폼을 만든 기기(PC·폰)에서 앱을 열고 이 버튼을 눌러 보세요.';return}
-  dsc.innerHTML='찾은 기록이에요. 고르면 그 악보와 송폼으로 홈 콘티를 다시 만들어요 <small>(알림은 안 가요)</small>';
+  if(!c.length){dsc.textContent='불러올 다른 버전을 찾지 못했어요. 송폼을 만든 기기(PC·폰)에서 앱을 열고 이 버튼을 눌러 보세요.';return}
+  dsc.innerHTML='고르면 그 악보와 송폼으로 <b>홈 콘티를 다시 만들어 올려요</b> <small>(알림은 안 가요 · 최근 것이 위에 있어요)</small>';c.sort((a,b)=>(a.from==='library')-(b.from==='library')||(b.at||0)-(a.at||0));
   l.innerHTML=c.map((x,i)=>`<button type="button" data-rc="${i}"><span class="kzrc-s">${E(LBL[x.from]||x.from)}${x.at?` · ${E(when(x.at))}`:''}</span><b>악보 ${x.scores.length}장</b><small>${E(names(x.scores).join(', ')||'')}</small></button>`).join('');
   l.querySelectorAll('[data-rc]').forEach(b=>b.onclick=async()=>{l.querySelectorAll('button').forEach(z=>z.disabled=true);b.querySelector('b').textContent='되살리는 중…';try{await restore(c[+b.dataset.rc])}finally{cl()}})}
  window.kzContiRecover=open;
@@ -9915,6 +9915,9 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
   if(!bar){bar=document.createElement('div');bar.id='kzRcBar';bar.innerHTML=`<span></span><button type="button">악보 되살리기</button>`;bar.querySelector('button').onclick=open;document.body.append(bar)}
   {const d=new Date(date+'T12:00:00');bar.querySelector('span').textContent=(data.scores||[]).length?`${d.getMonth()+1}/${d.getDate()} 콘티 악보 ${missN()}장을 불러오지 못해요`:`${d.getMonth()+1}/${d.getDate()} 콘티 악보가 0장이에요`}}
  setInterval(paint,3000);setTimeout(paint,1500);
+ /* 인도자 시트·콘티 글 화면 위에 '다른 버전 불러오기' (이 기기의 예전 작업 · 직전 업로드 · 백업 · 모음집) — 언제든 */
+ setInterval(()=>{try{if(typeof view==='undefined'||!['edit','ment'].includes(view)||!can()||!data||!data.up)return;const root=document.querySelector('#body > div');if(!root||root.querySelector('.kz-ver'))return;
+   const b=document.createElement('div');b.className='kz-ver';b.innerHTML=`<span>${E(fmtD(date))} 콘티 · 다른 기기·예전 작업으로 되돌리려면</span><button type="button">다른 버전 불러오기</button>`;b.querySelector('button').onclick=open;root.prepend(b)}catch(e){}},1000);
 })();
 </script>
 <style id="kz-conti-recover-css">
@@ -9974,6 +9977,11 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
  if(typeof uploadNow==='function'){const baseUp=uploadNow;uploadNow=async function(){try{apply(true)}catch(e){}return baseUp.apply(this,arguments)}}
 })();
 </script>
+<style id="kz-ver-css">
+.kz-ver{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:8px 10px 8px 14px;border:1px dashed #d9b694;border-radius:12px;background:#fffaf3;font-size:12.5px;color:#7a5a3c}
+.kz-ver button{border:1px solid #c98a5a;background:#fff;color:#a5501f;border-radius:9px;padding:6px 11px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap}
+.kz-ver span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
 <script id="kz-pin-mask-s">/* iPhone '강력한 암호 사용' 팝업이 PIN 칸에 뜨지 않도록, 가리기 지원 브라우저에서는 password 대신 text 칸 + 점 가리기 */
 (function(){const ok=window.CSS&&CSS.supports&&(CSS.supports('-webkit-text-security','disc')||CSS.supports('text-security','disc'));
