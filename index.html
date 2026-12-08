@@ -5710,7 +5710,7 @@ function scoreOriginalIds(extra=[]){return new Set([
 async function saveAll(manual){if(!canEdit||saving||!db||!dirty())return;clearTimeout(autoT);saving=true;upMsg='';stat();
 let step='시작';lastFail=false;let as=null;const cleanup=[];
 try{step='이미지 저장소 연결';as=await TO(claude.use('assets'),15000,step);
-const hadUp=!!data.up,oldIds=new Set((data.scores||[]).map(x=>x.aid).filter(id=>id&&!scoreOriginalIds(data.scores||[]).has(id))),fails=[];let n=0;
+const hadUp=!!data.up,curA=new Set((data.scores||[]).map(x=>x.aid).filter(Boolean));/* 올라간 콘티에 없는(지워졌을 수 있는) 완성본을 가리키는 장은 다시 만듦 */if(hadUp)for(const p of pages){if(!p.dirty&&p.aid&&!curA.has(p.aid)){p.dirty=true;p.aid=null}}const oldIds=new Set((data.scores||[]).map(x=>x.aid).filter(id=>id&&!scoreOriginalIds(data.scores||[]).has(id))),fails=[];let n=0;
 for(const p of pages){n++;const tag=`${n}번 악보${pages.length>1?` (${n}/${pages.length})`:''}`;try{
 if(!p.oaid){if(!as)throw new Error('이미지 저장소에 접근할 수 없어요');step=`${tag} 원본 올리는 중`;setUp(step);const ob=await shrinkOrig(p.src);p.oaid=(await TO(as.upload(ob),90000,step)).id}
 for(const [ai,a] of (p.adds||[]).entries()){if(a.oaid)continue;if(!as)throw new Error('이미지 저장소에 접근할 수 없어요');step=`${tag} 함께 붙인 악보 ${ai+1} 올리는 중`;setUp(step);const ab=await shrinkOrig(a.src);a.oaid=(await TO(as.upload(ab),90000,step)).id;AOID.set(a.k,a.oaid);p.dirty=true}
@@ -9408,7 +9408,7 @@ async function atFinalize(){if(atFinDone)return;try{if(!kzAttOK()||!db)return}ca
  /* 고치기 전 원본 정리: 어느 콘티(지난 콘티 · 휴지통 포함)도 안 쓰면 파일과 모음집 기록을 지워 저장 공간을 비움. 쓰는 콘티가 있으면 숨긴 채로 둠 */
  window.kzDropOldOrig=async function(ids){ids=[...new Set((ids||[]).filter(Boolean))];if(!ids.length)return 0;let n=0;
   try{const used=new Set(),add=x=>{if(!x)return;used.add(x.oaid);used.add(x.aid);(x.adds||[]).forEach(q=>used.add(q.oaid))};
-   const ws=await db.collection('weeks').get();ws.docs.forEach(d=>((d.data()||{}).scores||[]).forEach(add));
+   const ws=await db.collection('weeks').get();ws.docs.forEach(d=>{const x=d.data()||{};(x.scores||[]).forEach(add);((x.prev||{}).scores||[]).forEach(add)});
    try{const tr=await db.collection('trash').get();tr.docs.forEach(d=>{const t=d.data()||{};if(t.kind==='score')used.add((t.data||{}).oaid||t.ref);((t.data||{}).scores||[]).forEach(add)})}catch(_){}
    try{(pages||[]).forEach(add)}catch(_){}
    const as=await claude.use('assets');
@@ -9871,7 +9871,13 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
 (function(){
  const E=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const can=()=>{try{return !!db&&(isManagementAccount()||canLeaderEdit())}catch(e){return false}};
- const broken=()=>{try{return can()&&data&&data.up&&String(data.ment||'').trim()&&!(data.scores||[]).length}catch(e){return false}};
+ /* 악보 0장이거나, 올라간 악보 이미지(완성본)를 불러오지 못하는 콘티 */
+ const miss={};let checking='';
+ async function chk(){try{if(!can()||!data||!data.up||!(data.scores||[]).length)return;const k=date+'|'+data.up;if(k in miss||checking===k)return;checking=k;let bad=0;
+   for(const x of data.scores){if(!x.aid)continue;let ok=false;for(let t=0;t<2&&!ok;t++){if(t)await new Promise(r=>setTimeout(r,4000));try{ok=!!(await BLOBDATA(x.aid))}catch(e){}}if(!ok)bad++}if(!navigator.onLine){checking='';return}
+   miss[k]=bad;checking=''}catch(e){checking=''}}
+ const missN=()=>{try{return miss[date+'|'+data.up]||0}catch(e){return 0}};
+ const broken=()=>{try{if(!(can()&&data&&data.up))return false;if(!(data.scores||[]).length)return !!String(data.ment||'').trim();chk();return missN()>0}catch(e){return false}};
  const nz=t=>String(t||'').normalize('NFC').replace(/\([^)]*\)|\[[^\]]*\]/g,'').replace(/[^0-9A-Za-z가-힣]/g,'').toLowerCase();
  const when=t=>{if(!t)return '';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
  const names=sc=>[...new Set((sc||[]).map(x=>x.name||'').filter(Boolean))];
@@ -9885,17 +9891,17 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
      const g=hit[0].songId?L.filter(e=>e.songId===hit[0].songId&&!!e.hidden===!!hit[0].hidden).sort((a,b)=>scoreMeta(a).pageNo-scoreMeta(b).pageNo):[hit[0]];
      g.forEach(e=>sc.push({...scoreMeta(e),name:e.name,aid:null,oaid:e.oaid,seq:[],marks:[],lay:null,nw:e.nw||0,nh:e.nh||0}))}}
    return sc.length?[{from:'library',at:0,scores:sc}]:[]}catch(e){return[]}}
- async function find(d){const c=[];if(data.prev&&(data.prev.scores||[]).length)c.push({from:'prev',at:data.prev.at||data.prev.up||0,up:data.prev.up,scores:data.prev.scores});
+ async function find(d){const c=[];if((data.scores||[]).length&&(data.scores||[]).some(x=>(x.marks||[]).length||(x.seq||[]).length||x.lay))c.push({from:'cur',at:data.up||0,scores:data.scores});if(data.prev&&(data.prev.scores||[]).length)c.push({from:'prev',at:data.prev.at||data.prev.up||0,up:data.prev.up,scores:data.prev.scores});
   try{const r=await kzRsvp.api({action:'contiFind',date:d});(r&&r.items||[]).forEach(x=>c.push(x))}catch(e){console.warn('[꿈자리] 백업 찾기',e)}
   (await fromDrafts(d)).forEach(x=>c.push(x));fromLibrary(data.ment).forEach(x=>c.push(x));return c}
- const LBL={prev:'직전 업로드',backup:'서버 자동 백업',draft:'이 기기 작업 시트',library:'모음집 원본 (송폼 표시 없음)'};
+ const LBL={cur:'지금 올라간 콘티 그대로 (마커·송폼으로 다시 그림)',prev:'직전 업로드',backup:'서버 자동 백업',draft:'이 기기 작업 시트',library:'모음집 원본 (송폼 표시 없음)'};
  async function restore(cand){const d=date;if(typeof saving!=='undefined'&&saving)return toast('저장 중이에요 · 잠시 뒤 다시 눌러 주세요');
   const by0=data.by||cand.by||'';data.scores=JSON.parse(JSON.stringify(cand.scores)).map(x=>({...x,aid:null}));
   loadUploaded();pages.forEach(p=>{p.dirty=true;p.aid=null});od=true;
   const ce=canEdit;canEdit=true;try{await saveAll(false)}finally{canEdit=ce}
   if(lastFail)return toast('되살리지 못했어요 · 잠시 뒤 다시 눌러 주세요');
   try{if(by0&&data.by!==by0){await db.doc('weeks/'+d).set({by:by0},{merge:true});data.by=by0}}catch(e){}
-  toast(`악보 ${pages.length}장을 되살렸어요 ✓`);try{kzLater(kzRedraw)}catch(e){try{render()}catch(_){}}}
+  try{delete miss[d+'|'+data.up]}catch(e){}toast(`악보 ${pages.length}장을 되살렸어요 ✓`);try{kzLater(kzRedraw)}catch(e){try{render()}catch(_){}}}
  async function open(){if(!broken())return;const o=document.createElement('div');o.className='kf-ov kzrc-ov';
   o.innerHTML=`<div class="kf-sheet kzrc" role="dialog" aria-modal="true" aria-label="악보 되살리기"><div class="kzrc-h"><b>악보 되살리기</b><button type="button" class="kzrc-x" aria-label="닫기">✕</button></div><p class="kzrc-d">${E(fmtD(date))} 콘티 악보를 찾는 중이에요…</p><div class="kzrc-l"></div></div>`;
   document.body.append(o);const cl=()=>o.remove();o.querySelector('.kzrc-x').onclick=cl;o.addEventListener('click',e=>{if(e.target===o)cl()});
@@ -9907,7 +9913,7 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
  window.kzContiRecover=open;
  function paint(){let bar=document.getElementById('kzRcBar');const on=broken();if(!on){if(bar)bar.remove();return}
   if(!bar){bar=document.createElement('div');bar.id='kzRcBar';bar.innerHTML=`<span></span><button type="button">악보 되살리기</button>`;bar.querySelector('button').onclick=open;document.body.append(bar)}
-  {const d=new Date(date+'T12:00:00');bar.querySelector('span').textContent=`${d.getMonth()+1}/${d.getDate()} 콘티 악보가 0장이에요`}}
+  {const d=new Date(date+'T12:00:00');bar.querySelector('span').textContent=(data.scores||[]).length?`${d.getMonth()+1}/${d.getDate()} 콘티 악보 ${missN()}장을 불러오지 못해요`:`${d.getMonth()+1}/${d.getDate()} 콘티 악보가 0장이에요`}}
  setInterval(paint,3000);setTimeout(paint,1500);
 })();
 </script>
@@ -9928,13 +9934,22 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
    (예전에는 빈 시트 + 기본 양식으로 시작해서, 글만 고쳐 올리면 악보가 사라지는 일이 생겼음)
    이 기기에서 직접 쓰던 콘티 글 임시 저장본이 있으면 글은 그것을 살림 */
 (function(){
- function need(v){try{if(!['edit','ment'].includes(v)||typeof editForView!=='function'||!editForView(v)||saving)return false;
+ function need(v){try{if(window.__kzDraftBusy>0)return false;if(!['edit','ment'].includes(v)||typeof editForView!=='function'||!editForView(v)||saving)return false;
    return !!(data&&data.up&&(data.scores||[]).length&&!pages.length&&loadedDate!==date)}catch(e){return false}}
  function load(){let dr=null;try{dr=LS('wm:'+ldr)}catch(e){}loadUploaded();if(dr&&dr.trim()&&dr!==data.ment){wm=dr;wmDirty=true}
   toast(`홈에 올라간 ${fmtD(date)} 콘티를 불러왔어요 · 고친 뒤 업로드하면 홈이 바뀌어요`)}
  const baseGo=window.go;window.go=function(v){try{if(need(v))load()}catch(e){}return baseGo.apply(this,arguments)};
  /* 화면을 연 뒤에 콘티 정보가 도착한 경우 */
  setInterval(()=>{try{if(typeof view!=='undefined'&&need(view)){load();baseGo(view)}}catch(e){}},1500);
+ /* 시트가 어느 업로드 버전에서 왔는지 기억 → 다른 기기에서 더 새로 올리면, 여기서 고친 게 없을 때 시트를 새 버전으로 바꿈
+    (예전 버전 시트로 다시 올려 새 버전을 덮어쓰거나, 지워진 완성본을 가리키던 원인) */
+ let sheetUp={},warned='';window.kzSheetUp=()=>{try{return loadedDate===date?(sheetUp[date]||0):0}catch(e){return 0}};window.kzSheetUpSet=(d,u)=>{sheetUp[d]=u};
+ const bl=loadUploaded;loadUploaded=function(){const r=bl.apply(this,arguments);try{sheetUp[date]=data.up||0}catch(e){}return r};
+ if(typeof saveAll==='function'){const bs=saveAll;saveAll=async function(){const r=await bs.apply(this,arguments);try{if(!lastFail&&data.up)sheetUp[date]=data.up}catch(e){}return r}}
+ setInterval(()=>{try{if(saving||!data||!data.up||loadedDate!==date||!pages.length)return;const su=sheetUp[date];if(!su){sheetUp[date]=data.up;return}if(data.up<=su)return;
+   const ch=wmDirty||od||pages.some(p=>p.dirty);
+   if(!ch){bl();sheetUp[date]=data.up;try{if(view==='edit'||view==='ment')baseGo(view)}catch(e){}toast('다른 기기에서 고쳐 올린 콘티로 시트를 바꿨어요')}
+   else if(warned!==date+data.up){warned=date+data.up;toast('다른 기기에서 이 콘티가 새로 올라왔어요 · 여기서 올리면 그 내용을 덮어써요',6000)}}catch(e){}},2000);
 })();
 </script>
 <script id="kz-lineup-sync">
@@ -9948,14 +9963,15 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
  function sync(t){let x=String(t||'');for(const k of KS()){const v=want(k)||'';if(getLine(x,k)!==v||!new RegExp('^'+esc2(k)+'\\s*:','m').test(x))x=setLine(x,k,v)}return x}
  window.kzLineupSync=sync;
  const on=()=>{try{return autoFill&&canEdit&&!(typeof isNoSvc==='function'&&isNoSvc(date))}catch(e){return false}};
- function apply(){if(!on()||wm==null)return false;const nx=sync(wm);if(nx===wm)return false;wm=nx;wmDirty=true;try{LS('wm:'+ldr,nx)}catch(e){}try{stat()}catch(e){}return true}
+ function editing(){try{return !data.up||loadedDate!==date||wmDirty||od||pages.some(p=>p.dirty)}catch(e){return true}}
+ function apply(force){if(!on()||wm==null)return false;if(!force&&!editing())return false;try{if(!(window.__kzR||{}).o||!(window.__kzR||{}).s)return false}catch(e){}const nx=sync(wm);if(nx===wm)return false;wm=nx;wmDirty=true;try{LS('wm:'+ldr,nx)}catch(e){}try{stat()}catch(e){}return true}
  const baseMV=mentView;
  mentView=function(){apply();const r=baseMV.apply(this,arguments);
   try{const ta=document.getElementById('mt');if(ta&&on()){ta.addEventListener('input',()=>{if(!autoFill)return;if(sync(ta.value)!==ta.value){autoFill=false;LS('af','0');const c=document.getElementById('afs');if(c)c.checked=false;const m=document.querySelector('.afrow .aft .mu');if(m)m.textContent='꺼짐 · 모두 직접 선택해요';toast('명단을 직접 고쳐서 자동 채우기를 껐어요 · 다시 켜면 일정표대로 맞춰요')}})}}catch(e){}return r};
  /* 일정표가 바뀌면(대타 · 교환 · 불참 · 로테이션) 보고 있는 콘티 글 명단도 맞춤 */
  setInterval(()=>{try{if(typeof view==='undefined'||view!=='ment'||!on()||wm==null)return;const a=document.activeElement;if(a&&a.id==='mt')return;if(apply()){mentView();toast('일정표가 바뀌어서 콘티 명단을 맞췄어요')}}catch(e){}},2500);
  /* 업로드 직전에도 맞춤 */
- if(typeof uploadNow==='function'){const baseUp=uploadNow;uploadNow=async function(){try{apply()}catch(e){}return baseUp.apply(this,arguments)}}
+ if(typeof uploadNow==='function'){const baseUp=uploadNow;uploadNow=async function(){try{apply(true)}catch(e){}return baseUp.apply(this,arguments)}}
 })();
 </script>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
@@ -13347,7 +13363,7 @@ html:root body,html:root[data-season] body{background-image:none!important;backg
  let T=null,restoring=false,cleared=false;
  async function save(){if(restoring||typeof ldr==='undefined')return;const L=ldr,ps=pages.slice();
   try{const hasWork=ps.length||(wm!=null&&wmDirty);/* 비어 있을 때는 '새 시트'로 직접 비운 경우에만 지움 (앱을 막 열어 아직 안 불러온 빈 시트가 기록을 지우지 않게) */if(!hasWork){if(cleared){cleared=false;await del(KEY(L))}return}cleared=false;
-   const out={v:1,at:Date.now(),date,cur,od,wm,wmDirty,loadedDate:typeof loadedDate!=='undefined'?loadedDate:null,pages:await Promise.all(ps.map(async p=>({songId:p.songId,pageNo:p.pageNo,key:p.key,name:p.name,blank:!!p.blank,aid:p.aid,oaid:p.oaid,src:p.oaid?'':await toData(p.src),seq:p.seq,marks:p.marks,lay:p.lay,nw:p.nw,nh:p.nh,dirty:!!p.dirty,titleRenamed:!!p.titleRenamed,pageMetaDirty:!!p.pageMetaDirty,
+   const out={v:2,at:Date.now(),date,baseUp:(window.kzSheetUp?kzSheetUp():0)||0,cur,od,wm,wmDirty,loadedDate:typeof loadedDate!=='undefined'?loadedDate:null,pages:await Promise.all(ps.map(async p=>({songId:p.songId,pageNo:p.pageNo,key:p.key,name:p.name,blank:!!p.blank,aid:p.aid,oaid:p.oaid,src:p.oaid?'':await toData(p.src),seq:p.seq,marks:p.marks,lay:p.lay,nw:p.nw,nh:p.nh,dirty:!!p.dirty,titleRenamed:!!p.titleRenamed,pageMetaDirty:!!p.pageMetaDirty,
     adds:await Promise.all((p.adds||[]).map(async a=>({k:a.k,oaid:a.oaid,nw:a.nw,nh:a.nh,lay:a.lay,src:a.oaid?'':await toData(a.src)})))})))};
    if(L!==ldr)return;await put(KEY(L),out)}catch(e){console.warn('[꿈자리] 작업 보관 실패',e)}}
  const later=()=>{clearTimeout(T);T=setTimeout(save,700)};
@@ -13356,7 +13372,15 @@ html:root body,html:root[data-season] body{background-image:none!important;backg
  document.addEventListener('input',e=>{if(typeof view!=='undefined'&&(view==='edit'||view==='ment'))later()},true);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(T);save()}});
  addEventListener('pagehide',()=>{clearTimeout(T);save()});
- async function restore(L){if(typeof ldr==='undefined'||ldr!==L||pages.length)return false;let d=null;try{d=await get(KEY(L))}catch(e){}if(!d||!Array.isArray(d.pages)||ldr!==L||pages.length)return false;
+ async function restore(L){window.__kzDraftBusy=(window.__kzDraftBusy||0)+1;try{return await restore0(L)}finally{window.__kzDraftBusy--}}
+ async function restore0(L){if(typeof ldr==='undefined'||ldr!==L||pages.length)return false;let d=null;try{d=await get(KEY(L))}catch(e){}if(!d||!Array.isArray(d.pages)||ldr!==L||pages.length)return false;
+  /* 이 기기 작업 기록보다 더 나중에 홈에 올라간 콘티가 있으면(다른 기기에서 고쳐 올림) 예전 기록은 버리고 올라간 콘티를 씀
+     (예전 기록을 불러와 '다시 올리라'고 뜨고, 그대로 올리면 지워진 완성본을 가리켜 마커가 빠지던 원인) */
+  try{if(d.date){const w=await db.doc('weeks/'+d.date).get(),wd=w.exists?w.data():null;
+   /* 이 기록이 어느 업로드에서 시작했는지(baseUp)보다 홈 콘티가 새로우면, 또는 예전 형식 기록인데 홈에 콘티가 있으면 → 예전 기록은 띄우지 않고 따로 보관('악보 되살리기'에서 고를 수 있음) */
+   if(wd&&wd.up&&(d.baseUp?wd.up>d.baseUp:(d.v!==2||wd.up>(d.at||0)))){try{await put('old:'+KEY(L)+':'+d.date,{...d,old:true})}catch(_){}try{await del(KEY(L))}catch(_){}return false}
+   if(wd&&wd.up&&d.baseUp&&window.kzSheetUpSet)kzSheetUpSet(d.date,d.baseUp)}}catch(e){}
+  if(ldr!==L||pages.length)return false;
   restoring=true;try{pages=d.pages.map(x=>{const p=mkPage({...x,src:x.src||undefined,adds:(x.adds||[]).map(a=>({...a,src:a.src||undefined}))});p.dirty=!!x.dirty;p.titleRenamed=!!x.titleRenamed;p.pageMetaDirty=!!x.pageMetaDirty;if(x.lay)p.legacy=false;return p});
    cur=Math.min(d.cur||0,Math.max(0,pages.length-1));od=!!d.od;if(d.wm!=null&&(wm==null||!wmDirty)){wm=d.wm;wmDirty=!!d.wmDirty}if(d.loadedDate&&typeof loadedDate!=='undefined')loadedDate=d.loadedDate;
    try{if(view==='edit'){drawList();drawStage()}stat();renderNav()}catch(e){}}finally{restoring=false}
