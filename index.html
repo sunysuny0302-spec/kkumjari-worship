@@ -9916,9 +9916,11 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
   if(!bar){bar=document.createElement('div');bar.id='kzRcBar';bar.innerHTML=`<span></span><button type="button">악보 되살리기</button>`;bar.querySelector('button').onclick=open;document.body.append(bar)}
   {const d=new Date(date+'T12:00:00');bar.querySelector('span').textContent=(data.scores||[]).length?`${d.getMonth()+1}/${d.getDate()} 콘티 악보 ${missN()}장을 불러오지 못해요`:`${d.getMonth()+1}/${d.getDate()} 콘티 악보가 0장이에요`}}
  setInterval(paint,3000);setTimeout(paint,1500);
- /* 인도자 시트·콘티 글 화면 위에 '다른 버전 불러오기' (이 기기의 예전 작업 · 직전 업로드 · 백업 · 모음집) — 언제든 */
- setInterval(()=>{try{if(typeof view==='undefined'||!['edit','ment'].includes(view)||!can()||!data||!data.up)return;const root=document.querySelector('#body > div');if(!root||root.querySelector('.kz-ver'))return;
-   const b=document.createElement('div');b.className='kz-ver';b.innerHTML=`<span>${E(fmtD(date))} 콘티 · 다른 기기·예전 작업으로 되돌리려면</span><button type="button">다른 버전 불러오기</button>`;b.querySelector('button').onclick=open;root.prepend(b)}catch(e){}},1000);
+ /* '다른 버전 불러오기' (이 기기의 예전 작업 · 직전 업로드 · 백업 · 모음집) — 화면을 밀거나 시트 배치 칸을 건드리지 않게
+    송폼 시트는 왼쪽 장 목록 맨 아래, 콘티 글은 오른쪽 명단 칸 맨 아래에 둠 (위에 끼우면 칸이 밀리거나 화면이 한 번 더 움직였음) */
+ setInterval(()=>{try{if(typeof view==='undefined'||!['edit','ment'].includes(view)||!can()||!data||!data.up)return;
+   const host=view==='edit'?document.querySelector('#fsl .lp-s.pl'):document.querySelector('#body .mside');if(!host||host.querySelector('.kz-ver'))return;
+   const b=document.createElement('button');b.type='button';b.className='kz-ver';b.textContent='다른 버전 불러오기';b.title='이 기기의 예전 작업 · 직전 업로드 · 백업 · 모음집에서 골라 홈 콘티를 다시 만들어요';b.onclick=open;host.append(b)}catch(e){}},800);
 })();
 </script>
 <style id="kz-conti-recover-css">
@@ -9986,9 +9988,8 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
 })();
 </script>
 <style id="kz-ver-css">
-.kz-ver{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:8px 10px 8px 14px;border:1px dashed #d9b694;border-radius:12px;background:#fffaf3;font-size:12.5px;color:#7a5a3c}
-.kz-ver button{border:1px solid #c98a5a;background:#fff;color:#a5501f;border-radius:9px;padding:6px 11px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap}
-.kz-ver span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kz-ver{display:block;width:100%;box-sizing:border-box;margin:10px 0 0;padding:7px 8px;border:1px dashed #d9b694;border-radius:10px;background:#fffaf3;color:#a5501f;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.kz-ver:hover{background:#fff1e4;border-style:solid}
 </style>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
 <script id="kz-pin-mask-s">/* iPhone '강력한 암호 사용' 팝업이 PIN 칸에 뜨지 않도록, 가리기 지원 브라우저에서는 password 대신 text 칸 + 점 가리기 */
