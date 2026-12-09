@@ -4880,7 +4880,7 @@ window.claude=Object.assign(window.claude||{},{use:async n=>{await ready;return{
 <script>
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const toast=m=>{const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(window._t);window._t=setTimeout(()=>t.style.opacity=0,2200)};
+/* 안내 글이 길면 더 오래 보임 (2.2초 ~ 7초) · 두 번째 값으로 직접 정할 수도 */const toast=(m,ms)=>{const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(window._t);window._t=setTimeout(()=>t.style.opacity=0,ms||Math.min(7000,Math.max(2200,String(m||'').length*75)))};
 const copyBtnState=(b,ok=true)=>{if(!b)return;toast(ok?'복사되었습니다.':'복사하지 못했어요. 다시 눌러주세요.');};
 const ROLES=[['leader','♛','인도자'],['singer','🎤','싱어'],['session','🎸','세션'],['eng','🎚','엔지니어']];
 const TABS={singer:['sched_s','swap','rule_s'],session:['sched_e','abs','rule_e'],leader:['lpick','edit','ment','lsw'],eng:['sched_x','absx']};
@@ -9919,21 +9919,24 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
   l.innerHTML=c.map((x,i)=>`<button type="button" data-rc="${i}"><span class="kzrc-s">${E(LBL[x.from]||x.from)}${x.at?` · ${E(when(x.at))}`:''}</span><b>악보 ${x.scores.length}장</b><small>${E(names(x.scores).join(', ')||'')}</small></button>`).join('');
   l.querySelectorAll('[data-rc]').forEach(b=>b.onclick=async()=>{l.querySelectorAll('button').forEach(z=>z.disabled=true);b.querySelector('b').textContent='되살리는 중…';try{await restore(c[+b.dataset.rc])}finally{cl()}})}
  window.kzContiRecover=open;
- function paint(){let bar=document.getElementById('kzRcBar');const on=broken();if(!on){if(bar)bar.remove();return}
-  if(!bar){bar=document.createElement('div');bar.id='kzRcBar';bar.innerHTML=`<span></span><button type="button">악보 되살리기</button>`;bar.querySelector('button').onclick=open;document.body.append(bar)}
-  {const d=new Date(date+'T12:00:00');bar.querySelector('span').textContent=(data.scores||[]).length?`${d.getMonth()+1}/${d.getDate()} 콘티 악보 ${missN()}장을 불러오지 못해요`:`${d.getMonth()+1}/${d.getDate()} 콘티 악보가 0장이에요`}}
+ /* 문제 알림: 화면 위에 떠서 제목줄을 가리던 줄 대신 → 송폼 시트·콘티 글의 '다른 버전 불러오기' 버튼을 경고 모양으로 + 콘티마다 한 번만 안내 */
+ const told=new Set();
+ function warnTxt(){try{const n=(data.scores||[]).length;return n?`악보 ${missN()}장 못 불러옴 · 되살리기`:'악보 0장 · 되살리기'}catch(e){return ''}}
+ function paint(){const on=broken();document.querySelectorAll('.kz-ver').forEach(b=>{b.classList.toggle('warn',on);b.textContent=on?warnTxt():'다른 버전 불러오기'});
+  if(on){const k=date+'|'+data.up;if(!told.has(k)){told.add(k);const d=new Date(date+'T12:00:00');toast(`${d.getMonth()+1}/${d.getDate()} 콘티 악보에 문제가 있어요 · 송폼 시트의 [악보 되살리기]를 눌러 주세요`,6000)}}}
  setInterval(paint,3000);setTimeout(paint,1500);
  /* '다른 버전 불러오기' (이 기기의 예전 작업 · 직전 업로드 · 백업 · 모음집) — 화면을 밀거나 시트 배치 칸을 건드리지 않게
     송폼 시트는 왼쪽 장 목록 맨 아래, 콘티 글은 오른쪽 명단 칸 맨 아래에 둠 (위에 끼우면 칸이 밀리거나 화면이 한 번 더 움직였음) */
- setInterval(()=>{try{if(typeof view==='undefined'||!['edit','ment'].includes(view)||!can()||!data||!data.up)return;
-   const host=view==='edit'?document.querySelector('#fsl .lp-s.pl'):document.querySelector('#body .mside');if(!host||host.querySelector('.kz-ver'))return;
-   const b=document.createElement('button');b.type='button';b.className='kz-ver';b.textContent='다른 버전 불러오기';b.title='이 기기의 예전 작업 · 직전 업로드 · 백업 · 모음집에서 골라 홈 콘티를 다시 만들어요';b.onclick=open;host.append(b)}catch(e){}},800);
+ function inject(){try{if(typeof view==='undefined'||!['edit','ment'].includes(view)||!can()||!data||!data.up)return;
+   const fs=document.querySelector('#fsl'),host=view==='edit'?(fs&&fs.offsetParent!==null?fs.querySelector('.lp-s.pl'):document.querySelector('#body .tools.tb2')):document.querySelector('#body .mside');if(!host||host.querySelector('.kz-ver'))return;
+   const b=document.createElement('button');b.type='button';b.className='kz-ver';b.textContent='다른 버전 불러오기';b.title='이 기기의 예전 작업 · 직전 업로드 · 백업 · 모음집에서 골라 홈 콘티를 다시 만들어요';b.onclick=open;host.append(b);try{paint()}catch(_){}}catch(e){}}
+ /* 화면을 그릴 때 같이 붙여서 나중에 끼어들며 내용이 밀리지 않게 (장 목록만 다시 그리는 경우는 주기 확인으로 보충) */
+ try{const be=editView;editView=function(){const r=be.apply(this,arguments);inject();return r}}catch(e){}
+ try{const bm=mentView;mentView=function(){const r=bm.apply(this,arguments);inject();return r}}catch(e){}
+ setInterval(inject,800);
 })();
 </script>
 <style id="kz-conti-recover-css">
-#kzRcBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:9000;display:flex;align-items:center;gap:10px;background:#fff4ea;border:1.5px solid #e2a77c;color:#7a3a12;border-radius:14px;padding:8px 8px 8px 14px;box-shadow:0 8px 24px rgba(120,60,20,.18);font-size:13px;font-weight:700;max-width:calc(100vw - 24px);width:max-content}
-#kzRcBar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-#kzRcBar button{border:0;border-radius:10px;background:#b4612c;color:#fff;font:inherit;font-weight:800;padding:7px 12px;cursor:pointer;white-space:nowrap}
 .kzrc{max-width:460px;padding:16px 18px 18px!important}.kzrc-h{display:flex;justify-content:space-between;align-items:center}.kzrc-h b{font-size:17px}
 .kzrc-x{border:0;background:none;font-size:18px;cursor:pointer;color:var(--mu,#8a7a6c)}
 .kzrc-d{font-size:13px;color:var(--mu,#7a6a5c);margin:8px 0 12px;line-height:1.5}
@@ -9997,6 +10000,7 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
 <style id="kz-ver-css">
 .kz-ver{display:block;width:100%;box-sizing:border-box;margin:10px 0 0;padding:7px 8px;border:1px dashed #d9b694;border-radius:10px;background:#fffaf3;color:#a5501f;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
 .kz-ver:hover{background:#fff1e4;border-style:solid}
+.kz-ver.warn{border:1.5px solid #c0503a;background:#fff1ec;color:#a8321c}
 </style>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
 <script id="kz-pin-mask-s">/* iPhone '강력한 암호 사용' 팝업이 PIN 칸에 뜨지 않도록, 가리기 지원 브라우저에서는 password 대신 text 칸 + 점 가리기 */
