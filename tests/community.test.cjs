@@ -578,3 +578,15 @@ test('contiFind: staff find a week\'s scores in auto backups (newest first, no d
  assert.equal(r.items.length,1);assert.equal(r.items[0].at,2);assert.equal(r.items[0].scores[0].oaid,'o1');assert.equal(r.items[0].scores[0].seq[0].t,'V');
  assert.equal((await run(people[0],{action:'contiFind',date:'2026-12-20'})).items.length,0);
 });
+
+test('feed: optional title (60 chars) on post, kept/changed/cleared on edit, title-only post allowed',async()=>{
+ const f=fixture();
+ await assert.rejects(f.run(f.user,{action:'feedPost',id:'feedreq_t001',title:'가'.repeat(61),text:'본문',images:[]}),{status:400});
+ const p=await f.run(f.user,{action:'feedPost',id:'feedreq_t002',title:'  주일   나눔  ',text:'Q1. 질문',images:[]});
+ assert.equal(p.item.title,'주일 나눔');assert.equal(p.item.text,'Q1. 질문');
+ f.advance();const t=await f.run(f.user,{action:'feedPost',id:'feedreq_t003',title:'제목만',text:'',images:[]});assert.equal(t.item.title,'제목만');
+ const e1=await f.run(f.user,{action:'feedEdit',id:p.item.id,text:'Q1. 고침'});assert.equal(e1.item.title,'주일 나눔');
+ const e2=await f.run(f.user,{action:'feedEdit',id:p.item.id,text:'Q1. 고침',title:'새 제목'});assert.equal(e2.item.title,'새 제목');
+ const e3=await f.run(f.user,{action:'feedEdit',id:p.item.id,text:'Q1. 고침',title:''});assert.equal(e3.item.title,'');
+ f.advance();const n=await f.run(f.user,{action:'feedPost',id:'feedreq_t004',text:'제목 없음',images:[]});assert.equal(n.item.title,'');
+});

@@ -3804,7 +3804,7 @@ body{background-image:radial-gradient(1100px 620px at 88% -12%,rgba(212,180,140,
 :root .dn-t{white-space:nowrap}
 :root .dnav,:root .dn-t{background:rgba(255,255,255,.6)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 1px 2px rgba(60,40,20,.05)!important;border:1px solid var(--glass-line)!important}
 /* 입력칸: 살짝 비치게 */
-:root #body input:not([type=checkbox]):not([type=radio]):not(.kw-title):not(.ka-s input):not(.kf-add input),:root #body textarea:not(.kw-body):not([data-ly-l]),:root #body select{background-color:rgba(255,255,255,.78)!important}
+:root #body input:not([type=checkbox]):not([type=radio]):not(.kw-title):not(.ka-s input):not(.kf-add input):not(.kf-wt),:root #body textarea:not(.kw-body):not([data-ly-l]),:root #body select{background-color:rgba(255,255,255,.78)!important}
 /* 창 · 시트: 뒤 배경 흐리게, 창은 더 맑은 유리 */
 .kz-admin-overlay,#kzMembersDialog::backdrop,.kz-modal{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .kz-admin-card.kzp-card{background:rgba(247,242,235,.86)!important;-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
@@ -10002,6 +10002,15 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
 .kz-ver:hover{background:#fff1e4;border-style:solid}
 .kz-ver.warn{border:1.5px solid #c0503a;background:#fff1ec;color:#a8321c}
 </style>
+<style id="kz-feed-title-css">
+.kf-ttl{margin:2px 16px 6px;font-size:17px;font-weight:800;line-height:1.35;color:var(--kf-ink,#1d1a17);letter-spacing:-.2px;word-break:break-word}
+.kf-tp{padding:0 16px 4px}
+.kf-tp .kf-tpb{font-size:15px;line-height:1.6;color:var(--kf-ink,#1d1a17)}
+.kf-tp .kf-tpb.clamp{-webkit-line-clamp:6}
+.kf-tp .kf-moretxt{margin-top:2px}
+:root #body .kf-w input.kf-wt,:root .kf-w input.kf-wt{display:block;width:100%;box-sizing:border-box;border:0!important;border-bottom:1px solid rgba(0,0,0,.09)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:8px 2px 10px!important;margin:0 0 8px!important;height:auto!important;min-height:0!important;font:inherit;font-size:17px!important;font-weight:800!important;color:inherit;outline:none}
+:root .kf-w input.kf-wt::placeholder{font-weight:600;color:#a69a8e}
+</style>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
 <script id="kz-pin-mask-s">/* iPhone '강력한 암호 사용' 팝업이 PIN 칸에 뜨지 않도록, 가리기 지원 브라우저에서는 password 대신 text 칸 + 점 가리기 */
 (function(){const ok=window.CSS&&CSS.supports&&(CSS.supports('-webkit-text-security','disc')||CSS.supports('text-security','disc'));
@@ -10888,11 +10897,14 @@ textarea.kf-ttx,input.kf-ttx{color:transparent!important;-webkit-text-fill-color
    :yt?`<div class="kf-media kf-ytm">${ytBlock(yt)}</div>`
    :art?`<div class="kf-media kf-art" style="--a:${pal[0]};--b:${pal[1]}"><p>${richHTML(p.text)}</p><div class="kf-burst">${IC.heart}</div></div>`:'';
   const pips=n>1?`<div class="kf-pips">${Array.from({length:n},(_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:'';
-  const cap=p.text&&!art&&kind!=='thanks'&&kind!=='bday'?`<div class="kf-cap ${long?'clamp':''}"><b>${E(p.name)}</b> ${richHTML(p.text)}</div>${long?'<button type="button" class="kf-moretxt" data-kf-moretxt>더 보기</button>':''}${n&&yt?ytBlock(yt):''}${ig?igBlock(ig):''}`:'';
+  /* 제목 · 글만 있는 게시물: 이름 아래에 제목 → 본문을 먼저 보여 줌 (예전에는 하트·댓글 줄 아래 한 줄 캡션이라 한눈에 안 보였음) */
+  const ttl=kind==='post'&&p.title?`<h3 class="kf-ttl">${E(p.title)}</h3>`:'',tpost=kind==='post'&&!n&&!yt&&!art&&!!p.text;
+  const tbody=tpost?`<div class="kf-tp"><div class="kf-cap kf-tpb ${long?'clamp':''}">${richHTML(p.text)}</div>${long?'<button type="button" class="kf-moretxt" data-kf-moretxt>더 보기</button>':''}${ig?igBlock(ig):''}</div>`:'';
+  const cap=p.text&&!tpost&&!art&&kind!=='thanks'&&kind!=='bday'?`<div class="kf-cap ${long?'clamp':''}"><b>${E(p.name)}</b> ${richHTML(p.text)}</div>${long?'<button type="button" class="kf-moretxt" data-kf-moretxt>더 보기</button>':''}${n&&yt?ytBlock(yt):''}${ig?igBlock(ig):''}`:'';
   const reacts=(p.reacts||[]).length?`<div class="kf-reacts">${p.reacts.map(r=>`<button type="button" class="${p.myReact===r.e?'on':''}" data-kf-react="${r.e}" title="${E((r.who||[]).join(', '))}">${r.e} <b>${r.n}</b></button>`).join('')}</div>`:'';
   const rc=(p.recent||[]).map(c=>`<div class="kf-rc"><b>${E(c.name)}</b> ${E(c.text)}</div>`).join('');
   return `<article class="kf-card" data-id="${E(p.id)}"><header class="kf-top"><span class="kf-ring ${fresh(p.owner)?'':'seen'}">${av(p.owner,p.name)}</span><div class="kf-who"><b>${E(p.name)}</b><small>${kind==='bday'?'🎂 오늘 생일':ago(p.createdAt)+(p.editedAt?' · 수정됨':'')}</small></div>${p.canDelete||p.mine?'<button type="button" class="kf-dots-btn" data-kf-menu aria-label="게시물 메뉴"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>':''}</header>
-   ${media}<div class="kf-act"><button type="button" class="kf-like ${p.liked?'on':''}" data-kf-like aria-pressed="${p.liked}" aria-label="좋아요 ${p.likeCount}개">${IC.heart}${p.likeCount?`<span>${p.likeCount}</span>`:''}</button><button type="button" data-kf-cmt aria-label="댓글 ${p.commentCount}개">${IC.cmt}${p.commentCount?`<span>${p.commentCount}</span>`:''}</button><button type="button" class="kf-emo-btn ${p.myReact?'on':''}" data-kf-emo aria-label="이모지 반응">${p.myReact?`<em>${p.myReact}</em>`:IC.smile}</button>${pips}</div>
+   ${ttl}${tbody}${media}<div class="kf-act"><button type="button" class="kf-like ${p.liked?'on':''}" data-kf-like aria-pressed="${p.liked}" aria-label="좋아요 ${p.likeCount}개">${IC.heart}${p.likeCount?`<span>${p.likeCount}</span>`:''}</button><button type="button" data-kf-cmt aria-label="댓글 ${p.commentCount}개">${IC.cmt}${p.commentCount?`<span>${p.commentCount}</span>`:''}</button><button type="button" class="kf-emo-btn ${p.myReact?'on':''}" data-kf-emo aria-label="이모지 반응">${p.myReact?`<em>${p.myReact}</em>`:IC.smile}</button>${pips}</div>
    <div class="kf-body">${reacts}${likesLine(p)}${cap}${p.commentCount?`<button type="button" class="kf-allc" data-kf-cmt>댓글 ${p.commentCount}개 보기</button>`:''}
     <form class="kf-add" data-kf-add>${av(me().id,me().name)}<input type="text" maxlength="500" placeholder="댓글 달기…" aria-label="댓글 달기" enterkeyhint="send"><button type="submit" disabled>게시</button></form></div></article>`}
  let only='';
@@ -11021,14 +11033,14 @@ textarea.kf-ttx,input.kf-ttx{color:transparent!important;-webkit-text-fill-color
   const save=async md=>{go.disabled=true;try{await api({action:'feedBday',md});S.myBday=md;close();paint();toast(md?'생일을 저장했어요 🎂':'생일을 지웠어요')}catch(e){go.disabled=false;toast(e.message||'저장하지 못했어요')}};
   go.onclick=()=>save(String(ms.value).padStart(2,'0')+'-'+String(ds.value).padStart(2,'0'));o.querySelector('[data-del]')?.addEventListener('click',()=>save(''))}
  function cheer(b){write(null,`${TM}${b.name}${TM} 생일 축하해요 🎉 `)}
- function write(edit,pre){const o=sheet(edit?'글 고치기':'새 게시물',`${edit?'':modeTabs('post')}<div class="kf-w"><textarea maxlength="2000" placeholder="${edit?'':'어떤 순간이었나요? @이름으로 함께한 사람을 태그할 수 있어요'}" aria-label="내용">${edit?E(edit.text):''}</textarea><div class="kf-wn"><span>${edit?'사진은 바꿀 수 없어요':'사진은 최대 3장 · 자동으로 줄여서 올려요'}</span><span data-n>0/2000</span></div>${edit?'':'<div class="kf-wa"></div>'}</div>`,`<div class="kf-sf kf-sf-main" style="justify-content:flex-end"><button type="button" data-go>${edit?'저장':'공유하기'}</button></div>`);
+ function write(edit,pre){const o=sheet(edit?'글 고치기':'새 게시물',`${edit?'':modeTabs('post')}<div class="kf-w"><input class="kf-wt" type="text" maxlength="60" placeholder="제목 (선택)" aria-label="제목" value="${edit?E(edit.title||''):''}"><textarea maxlength="2000" placeholder="${edit?'':'어떤 순간이었나요? @이름으로 함께한 사람을 태그할 수 있어요'}" aria-label="내용">${edit?E(edit.text):''}</textarea><div class="kf-wn"><span>${edit?'사진은 바꿀 수 없어요':'사진은 최대 3장 · 자동으로 줄여서 올려요'}</span><span data-n>0/2000</span></div>${edit?'':'<div class="kf-wa"></div>'}</div>`,`<div class="kf-sf kf-sf-main" style="justify-content:flex-end"><button type="button" data-go>${edit?'저장':'공유하기'}</button></div>`);
   const ta=o.querySelector('textarea'),n=o.querySelector('[data-n]'),go=o.querySelector('[data-go]'),wa=o.querySelector('.kf-wa');let imgs=[];if(!edit)bindModes(o,pre);if(pre&&!edit)ta.value=pre;tagify(ta);if(pre&&!edit)setTimeout(()=>{ta._tagMirror&&ta._tagMirror();ta.setSelectionRange(ta.value.length,ta.value.length)},70);if(edit){names().then(()=>{ta.value=toTokens(edit.text||'');ta._tagMirror&&ta._tagMirror()})}
   if(wa&&window.KZImages){KZImages.mount(wa,[],a=>{imgs=a;upd()});}
-  const upd=()=>{n.textContent=wire(ta.value).length+'/2000';go.disabled=!(ta.value.trim()||imgs.length||(edit&&(edit.imageCount)))};ta.oninput=upd;upd();setTimeout(()=>{ta.focus();if(pre&&!edit)ta.setSelectionRange(ta.value.length,ta.value.length)},60);
+  const ti=o.querySelector('.kf-wt');const upd=()=>{n.textContent=wire(ta.value).length+'/2000';go.disabled=!(ta.value.trim()||ti.value.trim()||imgs.length||(edit&&(edit.imageCount)))};ta.oninput=upd;ti.oninput=upd;ti.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ta.focus()}};upd();setTimeout(()=>{ta.focus();if(pre&&!edit)ta.setSelectionRange(ta.value.length,ta.value.length)},60);
   const reqId=rid('p');
-  go.onclick=async()=>{if(wa&&KZImages.busy(wa))return toast('사진을 준비하고 있어요');const text=wire(ta.value).trim();go.disabled=true;go.textContent=edit?'저장 중…':'올리는 중…';
-   try{if(edit){const r=await api({action:'feedEdit',id:edit.id,text});Object.assign(edit,r.item);close();repaintCard(edit.id);toast('고쳤어요')}
-    else{const images=wa?KZImages.get(wa):[];const r=await api({action:'feedPost',id:reqId,text,images});if(images.length)S.imgs.set(r.item.id,images);S.items=[r.item,...S.items.filter(x=>x.id!==r.item.id)];close();paint();window.scrollTo({top:0,behavior:'smooth'});toast('올렸어요')}}
+  go.onclick=async()=>{if(wa&&KZImages.busy(wa))return toast('사진을 준비하고 있어요');const text=wire(ta.value).trim(),title=ti.value.replace(/\s+/g,' ').trim();go.disabled=true;go.textContent=edit?'저장 중…':'올리는 중…';
+   try{if(edit){const r=await api({action:'feedEdit',id:edit.id,text,title});Object.assign(edit,r.item);close();repaintCard(edit.id);toast('고쳤어요')}
+    else{const images=wa?KZImages.get(wa):[];const r=await api({action:'feedPost',id:reqId,text,title,images});if(images.length)S.imgs.set(r.item.id,images);S.items=[r.item,...S.items.filter(x=>x.id!==r.item.id)];close();paint();window.scrollTo({top:0,behavior:'smooth'});toast('올렸어요')}}
    catch(e){go.disabled=false;go.textContent=edit?'저장':'공유하기';toast(e.message||'올리지 못했어요')}}}
  function emoPick(id,anchor){document.querySelector('.kf-emo-pop')?.remove();const p=find(id);if(!p)return;const pop=document.createElement('div');pop.className='kf-emo-pop';pop.setAttribute('role','menu');
   pop.innerHTML=REACTS.map(e=>`<button type="button" role="menuitem" class="${p.myReact===e?'on':''}" data-e="${e}" aria-label="${e} 반응">${e}</button>`).join('');document.body.append(pop);
@@ -11835,7 +11847,7 @@ textarea.kf-ttx,input.kf-ttx{color:transparent!important;-webkit-text-fill-color
 (function(){
  const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let KB=null,kbP=null,hist=[],busy=false,aiOff=false;
- const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=102').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
+ const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=103').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
  const me=()=>{try{return (typeof authAccount==='function'&&authAccount())||{}}catch(e){return{}}};
  const mobile=()=>matchMedia('(max-width:820px)').matches;
  /* 화면 이동 */
