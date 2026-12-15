@@ -10116,6 +10116,24 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
 .kzat-fold-b{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:0 0 12px}.kzat-fold-b .kzar-mgr{margin:0;width:100%;box-sizing:border-box}
 .kzat-mine{margin:0 0 12px}.kzat-mine:empty{display:none}
 </style>
+<script id="kz-quota-note-1215">
+/* 2026-12-15 데이터베이스 하루 사용량 초과 안내: 한국 시간 오후 5시 10분까지만 · 닫으면 이 기기에서 다시 안 뜸 · 데이터베이스 안 씀 */
+(function(){const END=Date.UTC(2026,11,15,8,10);if(Date.now()>=END)return;try{if(localStorage.getItem('kzQuota1215'))return}catch(e){}
+ function show(){if(Date.now()>=END){document.getElementById('kzQuotaNote')?.remove();return}if(document.getElementById('kzQuotaNote'))return;
+  const d=document.createElement('div');d.id='kzQuotaNote';d.setAttribute('role','status');d.innerHTML='<span>오늘 앱 사용량이 한도를 넘어 <b>오후 5시까지</b> 채팅·알림·로그인 등이 잘 안 될 수 있어요. 5시 이후 앱을 껐다 켜 주세요.</span><button type="button" aria-label="닫기">✕</button>';
+  d.querySelector('button').onclick=()=>{try{localStorage.setItem('kzQuota1215','1')}catch(e){}d.remove()};document.body.append(d);pos()}
+ /* 로그인 화면에선 위(사진 영역)에 · 로그인 뒤엔 아래(하단 메뉴 위)에 — 버튼을 가리지 않게 */
+ function pos(){const d=document.getElementById('kzQuotaNote');if(!d)return;let li=false;try{li=!!authAccount()}catch(e){}d.classList.toggle('kzq-top',!li)}
+ setTimeout(show,1200);setInterval(pos,2000);const t=setInterval(()=>{if(Date.now()>=END){clearInterval(t);document.getElementById('kzQuotaNote')?.remove()}},60000);
+})();
+</script>
+<style id="kz-quota-note-1215-css">
+#kzQuotaNote{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:2147483000;display:flex;align-items:flex-start;gap:8px;width:min(520px,calc(100vw - 24px));box-sizing:border-box;padding:10px 10px 10px 14px;border-radius:14px;background:#2b211a!important;color:#fff!important;font-size:13px;line-height:1.45;box-shadow:0 10px 28px rgba(30,20,10,.25)}
+#kzQuotaNote b{color:#ffd9a8}
+#kzQuotaNote button{flex:0 0 auto;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:8px;width:26px;height:26px;cursor:pointer;font-size:13px}
+@media(min-width:821px){#kzQuotaNote{bottom:20px}}
+#kzQuotaNote.kzq-top{top:calc(env(safe-area-inset-top,0px) + 12px);bottom:auto}
+</style>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
 <script id="kz-pin-mask-s">/* iPhone '강력한 암호 사용' 팝업이 PIN 칸에 뜨지 않도록, 가리기 지원 브라우저에서는 password 대신 text 칸 + 점 가리기 */
 (function(){const ok=window.CSS&&CSS.supports&&(CSS.supports('-webkit-text-security','disc')||CSS.supports('text-security','disc'));
