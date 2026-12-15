@@ -10068,13 +10068,14 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
   try{const c=pick(cards());if(c&&c.type==='토요연습')await atRsvpLoad(c.date<atWeek?atWeek:shiftDate(c.date,1))}catch(e){}paint()}
  window.kzRollOpen=()=>open(true);
  /* 토 · 일요일에 담당자가 앱을 열면: 그날 체크를 마치기 전까지 (나중에를 누르면 30분 뒤 다시) */
- let busy=false;
- async function check(){if(busy||ov||!isMgr())return;const d=dow();if(d!==0&&d!==6)return;try{const sn=+sessionStorage.getItem('kzArSnooze')||0;if(Date.now()-sn<30*60e3)return}catch(e){}
+ let busy=false,lastChk=0;
+ /* 서버에 묻는 건 앱을 열거나 다시 볼 때, 그 사이엔 2분에 한 번만 (데이터베이스 사용량 아끼기) */
+ async function check(force){if(busy||ov||!isMgr())return;if(!force&&Date.now()-lastChk<120e3)return;const d=dow();if(d!==0&&d!==6)return;try{const sn=+sessionStorage.getItem('kzArSnooze')||0;if(Date.now()-sn<30*60e3)return}catch(e){}
   if(document.visibilityState!=='visible')return;try{if(!authAccount())return}catch(e){return}
   if(d===6){try{if(typeof data!=='undefined'&&data&&data.prac&&data.prac.on===false&&date===shiftDate(today(),1))return}catch(e){}}
-  busy=true;try{await load();const c=pick(cards());if(!c||c.date!==today())return;const dc=ATT.find(a=>a._id===c.key);if(dc&&dc.checked)return;open(false)}catch(e){}finally{busy=false}}
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(check,1200)});
- setInterval(()=>{sub();check()},5000);setTimeout(()=>{sub();check()},2500);
+  busy=true;lastChk=Date.now();try{await load();const c=pick(cards());if(!c||c.date!==today())return;const dc=ATT.find(a=>a._id===c.key);if(dc&&dc.checked)return;open(false)}catch(e){}finally{busy=false}}
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>check(true),1200)});
+ setInterval(()=>{sub();check()},15000);setTimeout(()=>{sub();check(true)},2500);
  /* 관리자급이 아닌 담당자: 출결 순위 화면 위에 '출석부 열기' */
  try{const bv=attendView;attendView=function(){const r=bv.apply(this,arguments);try{if(!kzAttOK()&&isMgr()){const h=document.querySelector('#body .ro-h');if(h&&!h.querySelector('[data-attm-open]'))h.insertAdjacentHTML('beforeend','<span class="sp" style="flex:1"></span><button type="button" class="sm" data-attm-open>출석부 열기</button>')}}catch(e){}return r}}catch(e){}
 })();
