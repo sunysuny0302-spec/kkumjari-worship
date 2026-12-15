@@ -241,7 +241,7 @@ test('sub request: notifies target member, validates name/date, rate limited',as
  const r=await f.run(f.user,{action:'subRequest',to:f.admin.name,date:d,role:'싱어'});assert.equal(r.ok,true);
  await assert.rejects(f.run(f.user,{action:'subRequest',to:'없는사람',date:d}),{status:404});
  await assert.rejects(f.run(f.user,{action:'subRequest',to:f.admin.name,date:'2020-01-01'}),{status:400});});
-test('attend rank: any approved member gets per-person totals sorted by rate, no raw records',async()=>{
+test('attend rank: any approved member gets per-person rates sorted (counts only for staff), no raw records',async()=>{
  const {createService}=require('../lib/community-service.cjs');
  const people=[{id:'a1',name:'가',rank:'팀원',status:'approved'},{id:'a2',name:'나',rank:'팀원',status:'approved'},{id:'a3',name:'다',rank:'팀원',status:'approved'}];
  const data=new Map();const clock=Date.UTC(2026,9,15,3,0);
@@ -252,7 +252,7 @@ test('attend rank: any approved member gets per-person totals sorted by rate, no
  data.set('attendance/w1',{date:'2026-10-04',list:[{n:'가'},{n:'나'},{n:'다'}],recs:{'가':{s:'출석'},'나':{s:'무단 결석'},'다':{s:'일반 지각'}}});
  data.set('attendance/w2',{date:'2026-10-11',list:[{n:'가'},{n:'나'}],recs:{'가':{s:'출석'},'나':{s:'출석'}}});
  const r=await run(people[1],{action:'attendRank',range:'month'});
- assert.deepEqual(r.items.map(x=>x.name),['가','나','다']);assert.equal(r.items[0].rate,100);assert.equal(r.items[1].rate,50);assert.equal(r.items[2].rate,0);assert.equal(r.items[2].late,1);assert.equal(r.days,2);
+ assert.deepEqual(r.items.map(x=>x.name),['가','나','다']);assert.equal(r.items[0].rate,100);assert.equal(r.items[1].rate,50);assert.equal(r.items[2].rate,0);assert.equal(r.items[2].late,undefined);assert.equal(r.mode,'rate');assert.equal(r.days,2);/* 팀원에게는 늘 순위·출석률만 */
  assert.equal(JSON.stringify(r).includes('recs'),false);
  data.set('settings/attendRank',{mode:'rate'});const r2=await run(people[1],{action:'attendRank',range:'month'});assert.equal(r2.mode,'rate');assert.equal(r2.items[0].p,undefined);assert.equal(r2.items[0].rate,100);});
 test('event rsvp: answer/get, deadline, staff-only notify, reminder once before deadline',async()=>{
