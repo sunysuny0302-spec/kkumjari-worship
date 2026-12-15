@@ -11011,7 +11011,8 @@ textarea.kf-ttx,input.kf-ttx{color:transparent!important;-webkit-text-fill-color
   p.cheers=on?{n:c.n+1,who:[me().name,...(c.who||[])],ids:[me().id,...(c.ids||[])],mine:true}:{n:Math.max(0,c.n-1),who:(c.who||[]).filter((_,k)=>(c.ids||[])[k]!==me().id),ids:(c.ids||[]).filter(u=>u!==me().id),mine:false};repaintCard(id);
   if(on){const el=document.querySelector(`[data-bd="${CSS.escape(id)}"] .kf-bdc`);if(el){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}}
   try{const r=await api({action:'feedCheer',id,on});if(r.item&&r.item.cheers)p.cheers=r.item.cheers;repaintCard(id);if(on)toast('축하를 보냈어요 🎉')}catch(e){p.cheers=prev;repaintCard(id);toast(e.message||'축하를 보내지 못했어요')}S.cheering=0}
- function card(p){const kind=p.kind||'post',n=p.imageCount,yt=ytId(p.text),ig=igUrl(p.text),art=kind==='post'&&!yt&&textArt(p),long=!art&&((p.text||'').length>110||(p.text||'').split('\n').length>3);
+ const KF_OPEN=new Set();
+function card(p){const kind=p.kind||'post',n=p.imageCount,yt=ytId(p.text),ig=igUrl(p.text),art=kind==='post'&&!yt&&textArt(p),long=!art&&((p.text||'').length>110||(p.text||'').split('\n').length>3)&&!KF_OPEN.has(p.id);/* '더 보기'로 펼친 글은 다시 그려도 펼친 채로 (30초마다 새 글 확인할 때 저절로 닫히던 것) */
   const h=[...String(p.id)].reduce((a,c)=>a+c.charCodeAt(0),0),pal=PAL[h%PAL.length];
   const media=n?`<div class="kf-media"><div class="kf-track">${Array.from({length:n},(_,i)=>`<div class="kf-slide wait" data-i="${i}"></div>`).join('')}</div>${n>1?`<span class="kf-count">1/${n}</span>`:''}<div class="kf-burst">${IC.heart}</div></div>`
    :kind==='thanks'&&p.to?`<div class="kf-media kf-thx"><span class="kf-thx-ic" aria-hidden="true">💌</span><div class="kf-thx-to">To. <b>${E(p.to.name)}</b></div><p>${richHTML(p.text)}</p><div class="kf-thx-from">From. ${E(p.name)}</div><span class="kf-thx-pv">${p.priv===false?'🌏 모두에게 공개':'🔒 받는 사람만'}</span><div class="kf-burst">${IC.heart}</div></div>`
@@ -11185,7 +11186,7 @@ textarea.kf-ttx,input.kf-ttx{color:transparent!important;-webkit-text-fill-color
   c.querySelectorAll('[data-kf-cmt]').forEach(b=>b.onclick=()=>comments(id));
   c.querySelector('[data-kf-likers]')?.addEventListener('click',()=>likers(id));
   c.querySelector('[data-kf-menu]')?.addEventListener('click',()=>menu(id));
-  c.querySelector('[data-kf-moretxt]')?.addEventListener('click',e=>{c.querySelector('.kf-cap')?.classList.remove('clamp');e.currentTarget.remove()});
+  c.querySelector('[data-kf-moretxt]')?.addEventListener('click',e=>{KF_OPEN.add(id);c.querySelector('.kf-cap')?.classList.remove('clamp');e.currentTarget.remove()});
   const f=c.querySelector('[data-kf-add]');if(f){const i=f.querySelector('input'),b=f.querySelector('button');tagify(i);i.oninput=()=>{b.disabled=!i.value.trim()};b.addEventListener('mousedown',e=>e.preventDefault());f.onsubmit=e=>{e.preventDefault();addComment(id,wire(i.value).trim(),i).catch(()=>{});setTimeout(()=>i._tagMirror&&i._tagMirror(),0)}}
   c.querySelector('[data-kf-emo]')?.addEventListener('click',e=>emoPick(id,e.currentTarget));
   c.querySelector('[data-kf-cheerp]')?.addEventListener('click',e=>{e.stopPropagation();cheerPost(id)});
