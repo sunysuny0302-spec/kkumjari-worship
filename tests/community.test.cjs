@@ -590,3 +590,26 @@ test('feed: optional title (60 chars) on post, kept/changed/cleared on edit, tit
  const e3=await f.run(f.user,{action:'feedEdit',id:p.item.id,text:'Q1. 고침',title:''});assert.equal(e3.item.title,'');
  f.advance();const n=await f.run(f.user,{action:'feedPost',id:'feedreq_t004',text:'제목 없음',images:[]});assert.equal(n.item.title,'');
 });
+
+test('attend managers: settings names may load/save this week attendance via server; others refused; validation',async()=>{
+ const {createService}=require('../lib/community-service.cjs');
+ const people=[{id:'m1',name:'담당',rank:'싱어',status:'approved'},{id:'u1',name:'팀원',rank:'싱어',status:'approved'},{id:'s1',name:'단장님',rank:'단장',status:'approved'}];
+ const data=new Map();const clock=Date.UTC(2026,11,19,1,0);/* 12/19(토) 10시 KST */
+ const snap=(path)=>({id:path.split('/').at(-1),exists:data.has(path),data:()=>data.get(path)});
+ const col=n=>({doc:k=>({path:n+'/'+k,get:async()=>snap(n+'/'+k),set:async v=>{data.set(n+'/'+k,v)},collection:c=>col(n+'/'+k+'/'+c)}),where:(f,op,v)=>({get:async()=>({docs:[...data.keys()].filter(k=>k.startsWith(n+'/')&&k.split('/').length===2&&(data.get(k)[f]||'')>=v).map(k=>({id:k.split('/')[1],data:()=>data.get(k)}))})})});
+ const db={collection:col,doc:p=>{const i=p.lastIndexOf('/');return col(p.slice(0,i)).doc(p.slice(i+1))},runTransaction:async fn=>fn({get:async x=>snap(x.path),set:()=>{}})};
+ const run=createService({db,accounts:async()=>people,push:async()=>({}),now:()=>clock});
+ data.set('settings/attendManagers',{names:['담당']});
+ data.set('attendance/2026-12-13_sun',{date:'2026-12-13',type:'주일예배',list:[{n:'팀원'}],recs:{팀원:{s:'출석'}}});
+ await assert.rejects(run(people[1],{action:'attendDocs',from:'2026-12-13',to:'2026-12-20'}),{status:403});
+ const d=await run(people[0],{action:'attendDocs',from:'2026-12-13',to:'2026-12-20'});assert.equal(d.docs.length,1);assert.equal(d.mgr,true);
+ await assert.rejects(run(people[0],{action:'attendDocs',from:'2026-11-01',to:'2026-12-20'}),{status:400});
+ const doc={date:'2026-12-19',type:'토요연습',list:[{n:'팀원',r:'싱어'}],recs:{팀원:{s:'일반 지각',n:'10분'}},checked:{by:'담당',at:5}};
+ await run(people[0],{action:'attendSave',key:'2026-12-19_sat',doc});
+ const w=data.get('attendance/2026-12-19_sat');assert.equal(w.type,'토요연습');assert.equal(w.recs['팀원'].s,'일반 지각');assert.equal(w.by,'담당');assert.equal(w.checked.by,'담당');
+ await assert.rejects(run(people[0],{action:'attendSave',key:'2026-12-19_sat',doc:{...doc,recs:{팀원:{s:'아무거나'}}}}),{status:400});
+ await assert.rejects(run(people[0],{action:'attendSave',key:'2026-12-20_sat',doc}),{status:400});
+ await assert.rejects(run(people[0],{action:'attendSave',key:'2026-11-01_sun',doc:{...doc,date:'2026-11-01'}}),{status:400});
+ await assert.rejects(run(people[1],{action:'attendSave',key:'2026-12-19_sat',doc}),{status:403});
+ await run(people[2],{action:'attendSave',key:'2026-11-01_sun',doc:{...doc,date:'2026-11-01'}});assert.equal(data.get('attendance/2026-11-01_sun').type,'주일예배');
+});
