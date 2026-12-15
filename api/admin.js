@@ -32,7 +32,9 @@ module.exports = async function handler(req, res) {
     return res.status(200).json(out);
   } catch (e) {
     const status = Number(e && e.status) || 500;
-    if (status >= 500) console.error('[admin]', e && (e.code || e.message));
-    return res.status(status).json({error: status >= 500 ? '서버 처리 중 오류가 났어요. 잠시 후 다시 시도해 주세요.' : e.message});
+    if (status >= 500) console.error('[admin]', a, e && (e.code || e.message));
+    /* 원인을 알 수 있게 짧은 오류 코드만 붙임 (내용·비밀 정보는 안 보냄) */
+    const code = String((e && (e.code || e.name)) || '').replace(/[^\w./-]/g, '').slice(0, 40);
+    return res.status(status).json({error: status >= 500 ? '서버 처리 중 오류가 났어요. 잠시 후 다시 시도해 주세요.' + (code ? ` (코드: ${code})` : '') : e.message});
   }
 };
