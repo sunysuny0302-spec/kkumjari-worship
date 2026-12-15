@@ -9835,7 +9835,11 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
  let base={w:0,h:0};
  function pin(){const tb=document.getElementById('tabbar');if(!standalone()){if(tb&&tb.style.transform)tb.style.transform='';return}
   const w=window.innerWidth,h=window.innerHeight;if(w!==base.w)base={w,h:0};
-  let d=0;if(!typing()){if(h>base.h)base.h=h;d=base.h-h;if(d<40||d>500)d=0}
+  /* 기준 높이 = 평소 높이. 100px 미만 차이(상태 막대·주소 영역처럼 앱을 열거나 돌아올 때 잠깐 생기는 차이)는
+     버그가 아님 → 그 높이를 새 기준으로 삼고 메뉴는 그대로. (전엔 '가장 컸던 높이'를 기준으로 해서
+     앱을 다시 열 때 잠깐 상태 막대만큼 커진 높이가 기준이 되면 메뉴가 그만큼(약 60px) 아래로 묻혀 글자가 안 보였음)
+     날짜 선택기·키보드 버그는 200px 이상이라 이것만 보정 */
+  let d=0;if(!typing()){const diff=base.h-h;if(!base.h||Math.abs(diff)<100||diff<0)base.h=h;else if(diff<=500)d=diff}
   [tb,document.getElementById('kzPushBar')].forEach(b=>{if(!b)return;const v=d?`translateY(${d}px)`:'';if(b.style.transform!==v)b.style.transform=v})}
  /* 선택기·키보드가 닫히면 iOS가 높이를 되돌리도록 한 번 흔들어 줌 */
  function nudge(){if(!standalone()||typing())return;const x=scrollX,y=scrollY;scrollTo(x,y+1);scrollTo(x,y)}
