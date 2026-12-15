@@ -87,7 +87,7 @@ test('presence tracks each session, expires stale heartbeats and requires approv
 test('reading a notification deletes it and preserves its destination',async()=>{const f=fixture();await f.run(f.user,{action:'send',room:'all',id:'read_one',text:'@'+f.admin.name+' hello'});const note=(await f.run(f.admin,{action:'inbox'})).items[0];const r=await f.run(f.admin,{action:'read',id:note.id});assert.equal(r.note.target,'community');assert.equal((await f.run(f.admin,{action:'inbox'})).items.length,0);assert.equal((await f.run(f.admin,{action:'status'})).unread,0);});
 test('members list reports last seen time after a member leaves',async()=>{const f=fixture();const row=async()=>(await f.run(f.admin,{action:'members'})).items.find(x=>x.id===f.user.id);
  assert.equal((await row()).lastSeen,null);await f.run(f.user,{action:'presence',session:'d1',active:true});const t=f.clock();await f.run(f.user,{action:'presence',session:'d1',active:false});const r=await row();assert.equal(r.online,false);assert(r.lastSeen>=t);});
-test('myAttendance: only my records, last month by Korean time, rate like the app',async()=>{
+test('myAttendance: only my records, last month by Korean time, rate same as attend rank (normal late/absent lower it)',async()=>{
  const docs=[
   ['_status',{list:['x']}],
   ['a1',{date:'2026-09-06',type:'주일예배',list:[{n:'팀원'},{n:'다른 팀원'}],recs:{'팀원':{s:'출석'},'다른 팀원':{s:'무단 결석'}}}],
@@ -103,7 +103,7 @@ test('myAttendance: only my records, last month by Korean time, rate like the ap
  const r=await run({id:'u1',name:'팀원',rank:'싱어',status:'approved'},{action:'myAttendance'});
  assert.deepEqual(asked,['date','>=','2026-07-01']);
  assert.equal(r.last.month,'2026-09');assert.equal(r.last.assigned,4);assert.equal(r.last.counted,3);
- assert.equal(r.last.p,1);assert.equal(r.last.nl,1);assert.equal(r.last.ua,1);assert.equal(r.last.rate,66.7);
+ assert.equal(r.last.p,1);assert.equal(r.last.nl,1);assert.equal(r.last.ua,1);assert.equal(r.last.rate,33.3);/* 출결 순위와 같은 기준: 일반 지각·무단 결석은 깎임 */
  assert.deepEqual(r.last.recs.map(x=>x.s),['출석','일반 지각','무단 결석','미입력']);assert.equal(r.last.recs[2].type,'수련회');
  assert.equal(r.prev[1].month,'2026-08');assert.equal(r.prev[1].rate,100);
  assert.ok(!JSON.stringify(r).includes('다른 팀원'));
