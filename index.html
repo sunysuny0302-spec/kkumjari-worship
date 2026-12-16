@@ -10142,6 +10142,14 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
 #kzQuotaNote.kzq-top{top:calc(env(safe-area-inset-top,0px) + 12px);bottom:auto}
 </style>
 <style id="kz-slots-lead-css">.mins-l{border-top:1px dashed rgba(0,0,0,.08);padding-top:6px;margin-top:4px}.mins-l small{flex-basis:100%;font-size:11.5px}</style>
+<style id="kf-write-big">
+/* 꿈마당 글쓰기·글 고치기 창: 긴 글도 한눈에 (제목 칸이 있는 창만) */
+.kf-ov .kf-sheet:has(input.kf-wt) .kf-w textarea{min-height:max(220px,40dvh)!important}
+@media(min-width:821px){
+ .kf-ov .kf-sheet:has(input.kf-wt){width:min(780px,92vw)!important;max-width:780px!important;max-height:min(92dvh,980px)!important}
+ .kf-ov .kf-sheet:has(input.kf-wt) .kf-w textarea{min-height:min(62dvh,640px)!important}
+}
+</style>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
 <script id="kz-pin-mask-s">/* iPhone '강력한 암호 사용' 팝업이 PIN 칸에 뜨지 않도록, 가리기 지원 브라우저에서는 password 대신 text 칸 + 점 가리기 */
 (function(){const ok=window.CSS&&CSS.supports&&(CSS.supports('-webkit-text-security','disc')||CSS.supports('text-security','disc'));
