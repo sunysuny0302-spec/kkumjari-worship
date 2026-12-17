@@ -10150,6 +10150,15 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
  .kf-ov .kf-sheet:has(input.kf-wt) .kf-w textarea{min-height:min(62dvh,640px)!important}
 }
 </style>
+<style id="kz-narrow-fix">
+/* 아주 좁은 폰(320px대): 송폼 제목 칸 · 가사 PPT 날짜 줄이 화면 밖으로 밀리던 것 (내용 폭 고정 → 줄어들 수 있게) */
+@media(max-width:400px){
+ #body .tfield{flex:1 1 auto;min-width:0;max-width:100%;box-sizing:border-box}
+ #body .tfield input{min-width:0;flex:1 1 auto;width:auto}
+ #body .ly-date{min-width:0;max-width:100%}
+ #body .ly-date select{min-width:0;flex:1 1 auto;width:auto}
+}
+</style>
 </body><style id="kz-pin-mask">input.kz-pin[data-pin-t]{-webkit-text-security:disc;text-security:disc}</style>
 <script id="kz-pin-mask-s">/* iPhone '강력한 암호 사용' 팝업이 PIN 칸에 뜨지 않도록, 가리기 지원 브라우저에서는 password 대신 text 칸 + 점 가리기 */
 (function(){const ok=window.CSS&&CSS.supports&&(CSS.supports('-webkit-text-security','disc')||CSS.supports('text-security','disc'));
