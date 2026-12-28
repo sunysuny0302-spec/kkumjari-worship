@@ -21,7 +21,8 @@ function fixture(){
  const db={collection:col,runTransaction:fn=>{const op=queue.then(async()=>{let written=false;const writes=[];const result=await fn({get:async r=>{assert.equal(written,false,'Firestore reads must precede writes');return snap(r.path);},set:(r,v)=>{written=true;writes.push(()=>data.set(r.path,v));},update:(r,v)=>{written=true;writes.push(()=>data.set(r.path,{...data.get(r.path),...v}));},delete:r=>{written=true;writes.push(()=>data.delete(r.path));}});writes.forEach(w=>w());return result;});queue=op.catch(()=>{});return op;}};
  const user={id:'u'.repeat(128),name:'팀원',rank:'싱어',status:'approved'},admin={id:'management',name:'관리계정',rank:'관리계정',status:'approved'};
  const outsider={id:"other_user",name:"다른 팀원",rank:"싱어",status:"approved"};
- const run=createService({db,accounts:async()=>[user,admin,outsider],push:async(recipients,note)=>{pushed.push({recipients,note});return{sent:recipients.length};},now:()=>clock});
+ const extra=Array.isArray(globalThis.__fxExtra)?globalThis.__fxExtra:[];
+ const run=createService({db,accounts:async()=>[user,admin,outsider,...extra],push:async(recipients,note)=>{pushed.push({recipients,note});return{sent:recipients.length};},now:()=>clock});
  return{run,user,admin,outsider,pushed,data,clock:()=>clock,advance:(ms=11000)=>clock+=ms};
 }
 test('long owner ID: send retry stays one message; images lookup accepts stored ID',async()=>{
@@ -68,10 +69,10 @@ test('malformed JPEG marker cannot throw RangeError; summary omits image bodies'
 
 const jpeg='data:image/jpeg;base64,'+Buffer.from([255,216,255,192,0,11,8,0,2,0,2,1,1,17,0,255,217]).toString('base64');
 test('image-only messages retain attachment on idempotent retry',async()=>{const f=fixture();const input={action:'send',room:'all',id:'image_request',text:'',images:[jpeg]};const r=await f.run(f.user,input);assert.equal(r.item.imageCount,1);assert.deepEqual((await f.run(f.user,{action:'chatImages',room:'all',id:r.item.id})).images,[jpeg]);await f.run(f.user,input);assert.equal(f.pushed.length,1);});
-test('notifications default on, exclude sender and nonmembers, honor room mute; only the single all-member room exists',async()=>{const f=fixture();await f.run(f.user,{action:'send',room:'all',id:'notify_request',text:'hello'});assert.deepEqual(f.pushed[0].recipients.map(a=>a.id),[f.admin.id,f.outsider.id]);assert.equal((await f.run(f.admin,{action:'inbox'})).items.length,0);/* 일반 채팅은 알림함에 안 쌓임 */await f.run(f.outsider,{action:'chatPreference',room:'all',enabled:false});f.advance();await f.run(f.user,{action:'send',room:'all',id:'notify_request2',text:'hello'});assert.deepEqual(f.pushed[1].recipients.map(a=>a.id),[f.admin.id]);assert.equal((await f.run(f.outsider,{action:'chat',room:'all'})).notificationsEnabled,false);f.advance();await assert.rejects(f.run(f.admin,{action:'send',room:'admin',id:'admin_request',text:'private'}),{status:400});assert.equal(f.pushed.length,2);await assert.rejects(f.run(f.outsider,{action:'chatPreference',room:'admin',enabled:true}),{status:400});});
+test('notifications default on, exclude sender and nonmembers, honor room mute; only the single all-member room exists',async()=>{const f=fixture();await f.run(f.user,{action:'send',room:'all',id:'notify_request',text:'hello'});/* 관리계정에는 알림을 보내지 않음 */assert.deepEqual(f.pushed[0].recipients.map(a=>a.id),[f.outsider.id]);assert.equal((await f.run(f.admin,{action:'inbox'})).items.length,0);/* 일반 채팅은 알림함에 안 쌓임 */await f.run(f.outsider,{action:'chatPreference',room:'all',enabled:false});f.advance();await f.run(f.user,{action:'send',room:'all',id:'notify_request2',text:'hello'});assert.equal(f.pushed.length,1);assert.equal((await f.run(f.outsider,{action:'chat',room:'all'})).notificationsEnabled,false);f.advance();await assert.rejects(f.run(f.admin,{action:'send',room:'admin',id:'admin_request',text:'private'}),{status:400});assert.equal(f.pushed.length,1);await assert.rejects(f.run(f.outsider,{action:'chatPreference',room:'admin',enabled:true}),{status:400});});
 test('profile photo is saved only for authenticated actor and removable',async()=>{const f=fixture();await f.run(f.user,{action:'profileSave',id:f.admin.id,photo:jpeg});assert.equal((await f.run(f.user,{action:'profileGet'})).photo,jpeg);assert.equal((await f.run(f.admin,{action:'profileGet'})).photo,'');const r=await f.run(f.admin,{action:'profiles',ids:[f.user.id]});assert.equal(r.profiles[0].photo,jpeg);await f.run(f.user,{action:'profileSave',photo:''});assert.equal((await f.run(f.user,{action:'profileGet'})).photo,'');await assert.rejects(f.run(f.user,{action:'profileSave',photo:'https://bad.test/image'}),{status:400});});
 
-test('read all removes existing inbox items from view and leaves future messages unread',async()=>{const f=fixture();await f.run(f.user,{action:'send',room:'all',id:'readall_request',text:'@'+f.admin.name+' one'});assert.equal((await f.run(f.admin,{action:'status'})).unread,1);await f.run(f.admin,{action:'readAll'});assert.equal((await f.run(f.admin,{action:'status'})).unread,0);assert.equal((await f.run(f.admin,{action:'inbox'})).items.length,0);f.advance();await f.run(f.user,{action:'send',room:'all',id:'readall_request2',text:'@'+f.admin.name+' two'});assert.equal((await f.run(f.admin,{action:'status'})).unread,1);assert.equal((await f.run(f.admin,{action:'inbox'})).items.filter(n=>n.read).length,0);});
+test('read all removes existing inbox items from view and leaves future messages unread',async()=>{const f=fixture();await f.run(f.user,{action:'send',room:'all',id:'readall_request',text:'@'+f.outsider.name+' one'});assert.equal((await f.run(f.outsider,{action:'status'})).unread,1);await f.run(f.outsider,{action:'readAll'});assert.equal((await f.run(f.outsider,{action:'status'})).unread,0);assert.equal((await f.run(f.outsider,{action:'inbox'})).items.length,0);f.advance();await f.run(f.user,{action:'send',room:'all',id:'readall_request2',text:'@'+f.outsider.name+' two'});assert.equal((await f.run(f.outsider,{action:'status'})).unread,1);assert.equal((await f.run(f.outsider,{action:'inbox'})).items.filter(n=>n.read).length,0);});
 test('presence tracks each session, expires stale heartbeats and requires approval',async()=>{
  const f=fixture();const rows=()=>f.run(f.user,{action:'members'});const active=async()=> (await rows()).items.find(x=>x.id===f.user.id).online;
  assert.equal(await active(),false);
@@ -84,7 +85,7 @@ test('presence tracks each session, expires stale heartbeats and requires approv
  await assert.rejects(f.run(f.user,{action:'presence',session:'device1',active:'yes'}),e=>e.status===400);
 });
 
-test('reading a notification deletes it and preserves its destination',async()=>{const f=fixture();await f.run(f.user,{action:'send',room:'all',id:'read_one',text:'@'+f.admin.name+' hello'});const note=(await f.run(f.admin,{action:'inbox'})).items[0];const r=await f.run(f.admin,{action:'read',id:note.id});assert.equal(r.note.target,'community');assert.equal((await f.run(f.admin,{action:'inbox'})).items.length,0);assert.equal((await f.run(f.admin,{action:'status'})).unread,0);});
+test('reading a notification deletes it and preserves its destination',async()=>{const f=fixture();await f.run(f.user,{action:'send',room:'all',id:'read_one',text:'@'+f.outsider.name+' hello'});const note=(await f.run(f.outsider,{action:'inbox'})).items[0];const r=await f.run(f.outsider,{action:'read',id:note.id});assert.equal(r.note.target,'community');assert.equal((await f.run(f.outsider,{action:'inbox'})).items.length,0);assert.equal((await f.run(f.outsider,{action:'status'})).unread,0);});
 test('members list reports last seen time after a member leaves',async()=>{const f=fixture();const row=async()=>(await f.run(f.admin,{action:'members'})).items.find(x=>x.id===f.user.id);
  assert.equal((await row()).lastSeen,null);await f.run(f.user,{action:'presence',session:'d1',active:true});const t=f.clock();await f.run(f.user,{action:'presence',session:'d1',active:false});const r=await row();assert.equal(r.online,false);assert(r.lastSeen>=t);});
 test('myAttendance: only my records, last month by Korean time, rate same as attend rank (normal late/absent lower it)',async()=>{
@@ -124,14 +125,14 @@ test('rsvp: everyone reads, each person sets only own answer, date window enforc
  await assert.rejects(f.run(f.user,{action:'rsvpGet',date:'../x'}),{status:400});
 });
 test('rsvp deadline: report non-responders to staff once after deadline; late answers blocked',async()=>{
- const f=fixture(),d='2033-05-22';/* 2033-05-18(수) 12:33 KST */
+ const chief={id:'chief1',name:'단장님',rank:'단장',status:'approved'};globalThis.__fxExtra=[chief];const f=fixture(),d='2033-05-22';globalThis.__fxExtra=null;/* 2033-05-18(수) 12:33 KST */
  f.data.set('weeks/'+d,{up:1,prac:{on:true,until:'2033-05-19'}});
  f.data.set('_kzCommunity/rsvp_'+d,{date:d,targets:[{n:'팀원',r:['싱어']},{n:'다른 팀원',r:['싱어']}],answers:{}});
  await f.run(f.user,{action:'rsvpSet',date:d,s:'yes'});
  assert.equal((await f.run({system:true},{action:'rsvpReport'})).prac,null);
  f.advance(Date.parse('2033-05-19T10:00:00Z')-f.clock());/* 목요일 저녁 7시 */
  const r=await f.run({system:true},{action:'rsvpReport'});assert.equal(r.prac.wait,1);
- const n=f.pushed.at(-1);assert.match(n.note.title,/미응답 1명/);assert.match(n.note.body,/다른 팀원/);assert.deepEqual(n.recipients.map(x=>x.id),['management']);
+ const n=f.pushed.at(-1);assert.match(n.note.title,/미응답 1명/);assert.match(n.note.body,/다른 팀원/);/* 관리계정에는 안 보냄 */assert.deepEqual(n.recipients.map(x=>x.id),['chief1']);
  assert.equal((await f.run({system:true},{action:'rsvpReport'})).prac,null);
  await assert.rejects(f.run(f.outsider,{action:'rsvpSet',date:d,s:'no',note:'늦게'}),{status:400});
  f.data.set('events/e1',{title:'수련회',date:'2033-05-28',rsvp:true,rsvpUntil:'2033-05-20',createdAt:'9999'});
@@ -161,10 +162,10 @@ test('rsvp due: one extra reminder to non-responders shortly before the deadline
 });
 test('mention: muted member still gets a mention notice; @모두 reaches everyone in the room',async()=>{const f=fixture();await f.run(f.outsider,{action:'chatPreference',room:'all',enabled:false});
  await f.run(f.user,{action:'send',room:'all',id:'mention_req1',text:'@'+f.outsider.name+' 확인 부탁해요'});
- const ids=f.pushed.flatMap(p=>p.recipients.map(a=>a.id));assert.ok(ids.includes(f.outsider.id));assert.ok(ids.includes(f.admin.id));
+ const ids=f.pushed.flatMap(p=>p.recipients.map(a=>a.id));assert.ok(ids.includes(f.outsider.id));assert.ok(!ids.includes(f.admin.id));
  const note=(await f.run(f.outsider,{action:'inbox'})).items[0];assert.equal(note.type,'mention');assert.match(note.title,/언급/);
  f.advance();const before=f.pushed.length;await f.run(f.user,{action:'send',room:'all',id:'mention_req2',text:'@모두 내일 연습해요'});
- const ids2=f.pushed.slice(before).flatMap(p=>p.recipients.map(a=>a.id));assert.deepEqual([...new Set(ids2)].sort(),[f.admin.id,f.outsider.id].sort());});
+ const ids2=f.pushed.slice(before).flatMap(p=>p.recipients.map(a=>a.id));assert.deepEqual([...new Set(ids2)].sort(),[f.outsider.id]);});
 test('rsvp reminder: only weekdays, only targets without an answer, inbox + push; targets need staff',async()=>{const f=fixture();
  // fixture clock: find date fields from service by running at a known Monday KST
  const {createService}=require('../lib/community-service.cjs');

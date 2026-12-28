@@ -10185,9 +10185,16 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
   saveMembers(next);for(const [id,u] of fix){try{await kzDB().doc('accounts/'+id).set(u,{merge:true})}catch(e){}}}
  const W=async(id,u)=>{await kzDB().doc('accounts/'+id).set(u,{merge:true});try{const k='kzAuthAccountsV92',l=accs().map(x=>x.id===id?{...x,...u}:x);localStorage.setItem(k,JSON.stringify(l))}catch(e){}};
  /* 명단대로: 계정을 명단 값으로. 명단에서 단장을 바꾼 경우(계정상 단장이 아직 예전 사람) → 예전 단장 계정을 먼저 명단대로 내린 뒤 새 단장으로 */
- async function toMem(d,quiet){const upd={rank:d.m.rank,parts:[...d.m.parts],slots:[...d.m.slots]};
-  try{if(upd.rank==='단장'){const o=accs().find(x=>x.id!==d.a.id&&x.status==='approved'&&x.rank==='단장');if(o){const mo=members.find(m=>m.accountId===o.id||(!m.accountId&&m.name===o.name));if(!mo||mo.rank==='단장')return toast(`명단에도 ${o.name}님이 단장으로 되어 있어요 · 단장은 한 명만 둘 수 있어요`);await W(o.id,{rank:mo.rank,parts:[...mo.parts],slots:[...mo.slots]})}}
-   await W(d.a.id,upd);if(!quiet)toast(`${d.a.name}님 계정을 명단대로 바꿨어요`)}catch(e){toast('계정을 바꾸지 못했어요 (관리계정에서 해 주세요)')}}
+ async function toMem(d,quiet,thr){const upd={rank:d.m.rank,parts:[...d.m.parts],slots:[...d.m.slots]};
+  try{if(upd.rank==='단장'){const o=accs().find(x=>x.id!==d.a.id&&x.status==='approved'&&x.rank==='단장');if(o){const mo=members.find(m=>m.accountId===o.id||(!m.accountId&&m.name===o.name));if(!mo||mo.rank==='단장'){if(thr)throw new Error('chief');return toast(`명단에도 ${o.name}님이 단장으로 되어 있어요 · 단장은 한 명만 둘 수 있어요`)}await W(o.id,{rank:mo.rank,parts:[...mo.parts],slots:[...mo.slots]})}}
+   await W(d.a.id,upd);if(!quiet)toast(`${d.a.name}님 계정을 명단대로 바꿨어요`)}catch(e){if(thr)throw e;toast('계정을 바꾸지 못했어요: '+((e&&e.code)||(e&&e.message)||''))}}
+ /* 자동: 멤버 명단이 기준 → 관리계정·단장 앱이 명단과 다른 계정 직책을 알아서 명단대로 맞춤 (명단 최신본을 받은 뒤에만, 단장은 자기 계정은 못 고쳐서 건너뜀) */
+ let busy=false,failAt=0;
+ async function auto(){if(busy||!can()||!(window.__kzR&&__kzR.m)||Date.now()-failAt<600000)return;let me={};try{me=authAccount()||{}}catch(e){}
+  const mgr=typeof isManagementAccount==='function'&&isManagementAccount();const ds=diffs().filter(d=>mgr||d.a.id!==me.id);if(!ds.length)return;busy=true;let ok=0;
+  try{for(const d of [...ds].sort((x,y)=>(x.m.rank==='단장')-(y.m.rank==='단장'))){try{await toMem(d,true,true);ok++}catch(e){failAt=Date.now()}}}finally{busy=false}
+  if(ok)try{toast(`멤버 명단대로 ${ok}명의 직책·권한을 맞췄어요`)}catch(e){}}
+ window.kzRoleAuto=auto;setTimeout(auto,4000);setInterval(auto,30000);
  function card(){const ds=diffs();if(!ds.length||!can())return '';return `<section class="kzrs"><div class="kzrs-h"><b>직책이 서로 달라요 · ${ds.length}명</b><span>권한은 <b>계정</b> 기준이에요. '계정 직책으로'는 직책은 계정대로, 파트·악기는 둘 다 합쳐서 맞춰요</span></div>${ds.map((d,k)=>`<div class="kzrs-r"><b class="kzrs-n">${esc(d.a.name)}</b><span class="kzrs-v"><em>계정</em>${esc(lab(d.na))}</span><span class="kzrs-v"><em>명단</em>${esc(lab(d.m))}</span><span class="kzrs-b"><button type="button" class="sm" data-rs-a="${k}">계정 직책으로</button><button type="button" class="sm" data-rs-m="${k}">명단대로</button></span></div>`).join('')}<div class="kzrs-f"><button type="button" class="sm" data-rs-allm>모두 명단대로</button> <button type="button" class="btn" data-rs-all>모두 계정 직책으로 맞추기</button></div></section>`}
  const base=rosterView;
  rosterView=function(){const r=base.apply(this,arguments);try{const h=card();if(h){const w=document.querySelector('#body .mnw')||document.getElementById('body');const box=document.createElement('div');box.innerHTML=h;const el=box.firstElementChild;const head=w.querySelector('.ro-h');head?head.after(el):w.prepend(el);const ds=diffs();
@@ -12041,7 +12048,7 @@ function card(p){const kind=p.kind||'post',n=p.imageCount,yt=ytId(p.text),ig=igU
 (function(){
  const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let KB=null,kbP=null,hist=[],busy=false,aiOff=false;
- const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=109').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
+ const loadKB=()=>kbP||(kbP=fetch('/assets/assistant-kb.json?v=110').then(r=>r.json()).then(j=>KB=j).catch(e=>{kbP=null;throw e}));
  const me=()=>{try{return (typeof authAccount==='function'&&authAccount())||{}}catch(e){return{}}};
  const mobile=()=>matchMedia('(max-width:820px)').matches;
  /* 화면 이동 */
