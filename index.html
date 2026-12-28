@@ -10172,6 +10172,7 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
    권한은 계정 기준이라, 둘이 다르면 화면마다 직책이 다르게 보이고 실제 권한도 명단과 다름 */
 (function(){
  if(typeof rosterView!=='function')return;
+ /* 계정 문서 쓰기: 이 스크립트 밖의 FS()는 로그인 모듈 안에만 있어 여기서 못 씀(전엔 이것 때문에 늘 실패) → 앱 전체가 쓰는 db */const kzDB=()=>(typeof db!=='undefined'&&db)||(window.firebase&&firebase.firestore&&firebase.firestore());
  const accs=()=>{try{return JSON.parse(localStorage.getItem('kzAuthAccountsV92')||'[]')}catch(e){return []}};
  const key=m=>JSON.stringify([m.rank,m.parts,m.slots]);
  const can=()=>{try{if(typeof isManagementAccount==='function'&&isManagementAccount())return true;const a=authAccount();return !!a&&a.rank==='단장'}catch(e){return false}};
@@ -10181,8 +10182,8 @@ html.kzg-lock,html.kzg-lock body{overflow:hidden!important}
  /* 계정 직책으로 맞추기: 직책은 계정(실제 권한) 그대로, 파트·악기는 양쪽을 합침 (한쪽에만 있는 세션·악기가 빠져 배정에서 사라지지 않게) → 명단·계정 둘 다 같은 값으로 */
  const merged=d=>normMember({...d.m,rank:d.na.rank,parts:[...new Set([...d.na.parts,...d.m.parts])],slots:[...new Set([...d.na.slots,...d.m.slots])]});
  async function toAcc(list){let next=members.slice();const fix=[];list.forEach(d=>{const g=merged(d);next=next.map((m,j)=>j===d.i?{...m,accountId:d.a.id,rank:g.rank,parts:[...g.parts],slots:[...g.slots]}:m);if(key(g)!==key(d.na))fix.push([d.a.id,{parts:[...g.parts],slots:[...g.slots]}])});
-  saveMembers(next);for(const [id,u] of fix){try{await FS().doc('accounts/'+id).set(u,{merge:true})}catch(e){}}}
- const W=async(id,u)=>{await FS().doc('accounts/'+id).set(u,{merge:true});try{const k='kzAuthAccountsV92',l=accs().map(x=>x.id===id?{...x,...u}:x);localStorage.setItem(k,JSON.stringify(l))}catch(e){}};
+  saveMembers(next);for(const [id,u] of fix){try{await kzDB().doc('accounts/'+id).set(u,{merge:true})}catch(e){}}}
+ const W=async(id,u)=>{await kzDB().doc('accounts/'+id).set(u,{merge:true});try{const k='kzAuthAccountsV92',l=accs().map(x=>x.id===id?{...x,...u}:x);localStorage.setItem(k,JSON.stringify(l))}catch(e){}};
  /* 명단대로: 계정을 명단 값으로. 명단에서 단장을 바꾼 경우(계정상 단장이 아직 예전 사람) → 예전 단장 계정을 먼저 명단대로 내린 뒤 새 단장으로 */
  async function toMem(d,quiet){const upd={rank:d.m.rank,parts:[...d.m.parts],slots:[...d.m.slots]};
   try{if(upd.rank==='단장'){const o=accs().find(x=>x.id!==d.a.id&&x.status==='approved'&&x.rank==='단장');if(o){const mo=members.find(m=>m.accountId===o.id||(!m.accountId&&m.name===o.name));if(!mo||mo.rank==='단장')return toast(`명단에도 ${o.name}님이 단장으로 되어 있어요 · 단장은 한 명만 둘 수 있어요`);await W(o.id,{rank:mo.rank,parts:[...mo.parts],slots:[...mo.slots]})}}
