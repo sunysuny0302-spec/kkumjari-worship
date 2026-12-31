@@ -8,6 +8,8 @@ module.exports=async function handler(req,res){
  try{const rt=require('../lib/community-runtime.cjs').getRuntime(),out=await rt.run({system:true},{action:'bdayRemind'});
   /* 아침에도 참석 응답 마감 명단 확인 (일정은 마감 다음 날 아침에 보냄 · 이미 보냈으면 건너뜀) */
   let report=null;try{report=await rt.run({system:true},{action:'rsvpReport'});}catch(e){console.error('[rsvp-report]',e.code||e.name||e.message);report={error:true};}
-  return res.json({...out,report});}
+  /* 자정 크론: 0시에 보내기로 한 인사 알림도 바로 확인 (5분마다 도는 예약 알림보다 먼저 닿을 수 있게 · 두 번 보내지 않음) */
+  let due=null;try{due=await rt.run({system:true},{action:'pushDue'});}catch(e){console.error('[push-due]',e.code||e.name||e.message);due={error:true};}
+  return res.json({...out,report,due});}
  catch(e){console.error('[birthday-remind]',e.code||e.name||e.message);return res.status(500).json({error:'Birthday reminder failed'});}
 };
