@@ -626,7 +626,7 @@ test('year-end greeting: sent once to everyone except management at 2026-12-31 2
  const run=createService({db,accounts:async()=>people,push:async(r,n)=>{pushed.push({r,n});return{sent:r.length}},now:()=>clock});
  await run({system:true},{action:'pushDue'});assert.equal(pushed.length,0,'not before midnight');
  clock=at+30000;let r=await run({system:true},{action:'pushDue'});assert.equal(r.due,1);assert.equal(pushed.length,1);
- assert.deepEqual(pushed[0].r.map(a=>a.id).sort(),['a1','l1']);assert.ok(pushed[0].n.body.startsWith('올 한 해 함께해 주셔서 고맙습니다.'));
+ assert.deepEqual(pushed[0].r.map(a=>a.id).sort(),['a1','l1']);assert.ok(pushed[0].n.body.startsWith('올 한 해도 정말 수고 많으셨습니다.'));
  assert.ok(data.has('_kzCommunity/inbox_l1/items/sys_yearend2026'));assert.ok(!data.has('_kzCommunity/inbox_management/items/sys_yearend2026'));
  await run({system:true},{action:'pushDue'});clock+=600000;await run({system:true},{action:'pushDue'});assert.equal(pushed.length,1,'sent only once');
  data.delete('_kzPushQ/sys_yearend2026');clock=at+86400000+1;await run({system:true},{action:'pushDue'});assert.equal(pushed.length,1,'not a day late');
