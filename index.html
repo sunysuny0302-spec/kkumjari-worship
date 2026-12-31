@@ -8351,7 +8351,7 @@ async function inboxView(){const gen=++pageGeneration;readNote=null;if(!shell('�
  $c('#kcReadAll').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const r=await api({action:'readAll'});mailItems=mailItems.filter(n=>!n.read&&n.createdAt>r.readThrough);mailCursor=null;unread=mailItems.length;unreadMore=false;statusAt=0;badge();if(activeView()==='inbox')paintInbox();}catch(err){error(err);}finally{if(b.isConnected)b.disabled=false;}};
  $c('#kcContent').innerHTML='<div class="kc-empty">알림을 불러오는 중…</div>';try{const r=await api({action:'inbox'});if(activeView()!=='inbox'||gen!==pageGeneration)return;mailItems=r.items;mailCursor=r.cursor;paintInbox();await status();}catch(e){if(activeView()==='inbox'&&gen===pageGeneration){$c('#kcContent').innerHTML='<button class="kc-btn" id="kcRetry">다시 불러오기</button>';$c('#kcRetry').onclick=inboxView;error(e);}}}
 /* 정해진 시각에 보내는 인사 알림(sys-…)과 알림함을 여는 알림은 본문을 줄이지 않고 다 펼쳐서 보여 줌 */
-const kcFullNote=n=>!!n&&(n.target==='inbox'||String(n.tag||'').startsWith('sys-'));
+const kcFullNote=n=>!!n&&(n.target==='inbox'||String(n.tag||'').startsWith('sys-')&&!['notice','events'].includes(n.target));
 function paintInbox(){const c=$c('#kcContent');if(!c||activeView()!=='inbox')return;const groups=new Map();for(const n of mailItems){const key=inboxGroup(n);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(n);}
  /* 최신 알림이 있는 종류가 위로. 종류는 기본으로 펼쳐 두고(접은 것만 기억), 알림은 줄 전체를 누르면 바로 열림 */
  const gs=[...groups].sort((a,b)=>Math.max(...b[1].map(n=>n.createdAt||0))-Math.max(...a[1].map(n=>n.createdAt||0)));
