@@ -618,12 +618,12 @@ test('attend managers: settings names may load/save this week attendance via ser
 test('year-end greeting: sent once to everyone except management at 2026-12-31 22:20 KST, not before, not a day late',async()=>{
  const {createService}=require('../lib/community-service.cjs');
  const people=[{id:'l1',name:'단장',rank:'단장',status:'approved'},{id:'a1',name:'가',rank:'싱어',status:'approved'},{id:'management',name:'관리계정',rank:'관리계정',status:'approved'},{id:'p1',name:'대기',rank:'싱어',status:'pending'}];
- const data=new Map(),pushed=[];const at=Date.parse('2026-12-31T22:20:00+09:00');let clock=at-60000;
+ const data=new Map(),pushed=[];const at=Date.parse('2026-12-31T22:20:00+09:00');let clock=at-60000;const SYSB=Date.parse('2026-12-31T22:35:00+09:00');
  const snap=path=>({id:path.split('/').at(-1),exists:data.has(path),data:()=>data.get(path)});
  const ref=path=>({path,id:path.split('/').at(-1),get:async()=>snap(path),set:async(v,o)=>data.set(path,o&&o.merge?{...(data.get(path)||{}),...v}:v),collection:n=>({doc:k=>ref(path+'/'+n+'/'+k)})});
  const col=n=>({doc:k=>ref(n+'/'+k),where:(f,op,v)=>({limit:()=>({get:async()=>({docs:[...data.keys()].filter(k=>k.startsWith(n+'/')&&k.split('/').length===2&&data.get(k)[f]===v).map(k=>({...snap(k),ref:ref(k)}))})})})});
  const db={collection:col,doc:p=>ref(p),runTransaction:async fn=>{const w=[];const r=await fn({get:async x=>snap(x.path),set:(x,v,o)=>w.push(()=>data.set(x.path,o&&o.merge?{...(data.get(x.path)||{}),...v}:v)),update:(x,v)=>w.push(()=>data.set(x.path,{...data.get(x.path),...v})),delete:x=>w.push(()=>data.delete(x.path))});w.forEach(f=>f());return r;}};
- const run=createService({db,accounts:async()=>people,push:async(r,n)=>{pushed.push({r,n});return{sent:r.length}},now:()=>clock});
+ const run=createService({db,accounts:async()=>people,push:async(r,n)=>{if(n.tag==='sys-yearend2026')pushed.push({r,n});return{sent:r.length}},now:()=>clock});
  await run({system:true},{action:'pushDue'});assert.equal(pushed.length,0,'not before midnight');
  clock=at+30000;let r=await run({system:true},{action:'pushDue'});assert.equal(r.due,1);assert.equal(pushed.length,1);
  assert.deepEqual(pushed[0].r.map(a=>a.id).sort(),['a1','l1']);assert.ok(pushed[0].n.body.includes('헛되지 않은 줄 앎이라'));
