@@ -615,10 +615,10 @@ test('attend managers: settings names may load/save this week attendance via ser
  await run(people[2],{action:'attendSave',key:'2026-11-01_sun',doc:{...doc,date:'2026-11-01'}});assert.equal(data.get('attendance/2026-11-01_sun').type,'주일예배');
 });
 
-test('new year greeting: sent once to everyone except management at 2027-01-01 00:00 KST, not before, not a day late',async()=>{
+test('year-end greeting: sent once to everyone except management at 2026-12-31 22:00 KST, not before, not a day late',async()=>{
  const {createService}=require('../lib/community-service.cjs');
  const people=[{id:'l1',name:'단장',rank:'단장',status:'approved'},{id:'a1',name:'가',rank:'싱어',status:'approved'},{id:'management',name:'관리계정',rank:'관리계정',status:'approved'},{id:'p1',name:'대기',rank:'싱어',status:'pending'}];
- const data=new Map(),pushed=[];const at=Date.parse('2027-01-01T00:00:00+09:00');let clock=at-60000;
+ const data=new Map(),pushed=[];const at=Date.parse('2026-12-31T22:00:00+09:00');let clock=at-60000;
  const snap=path=>({id:path.split('/').at(-1),exists:data.has(path),data:()=>data.get(path)});
  const ref=path=>({path,id:path.split('/').at(-1),get:async()=>snap(path),set:async(v,o)=>data.set(path,o&&o.merge?{...(data.get(path)||{}),...v}:v),collection:n=>({doc:k=>ref(path+'/'+n+'/'+k)})});
  const col=n=>({doc:k=>ref(n+'/'+k),where:(f,op,v)=>({limit:()=>({get:async()=>({docs:[...data.keys()].filter(k=>k.startsWith(n+'/')&&k.split('/').length===2&&data.get(k)[f]===v).map(k=>({...snap(k),ref:ref(k)}))})})})});
@@ -626,8 +626,8 @@ test('new year greeting: sent once to everyone except management at 2027-01-01 0
  const run=createService({db,accounts:async()=>people,push:async(r,n)=>{pushed.push({r,n});return{sent:r.length}},now:()=>clock});
  await run({system:true},{action:'pushDue'});assert.equal(pushed.length,0,'not before midnight');
  clock=at+30000;let r=await run({system:true},{action:'pushDue'});assert.equal(r.due,1);assert.equal(pushed.length,1);
- assert.deepEqual(pushed[0].r.map(a=>a.id).sort(),['a1','l1']);assert.equal(pushed[0].n.body,'꿈자리 여러분, 새해 복 많이 받으세요! 🙏');
- assert.ok(data.has('_kzCommunity/inbox_l1/items/sys_newyear2027'));assert.ok(!data.has('_kzCommunity/inbox_management/items/sys_newyear2027'));
+ assert.deepEqual(pushed[0].r.map(a=>a.id).sort(),['a1','l1']);assert.ok(pushed[0].n.body.startsWith('올 한 해 정말 고생 많았어요.'));
+ assert.ok(data.has('_kzCommunity/inbox_l1/items/sys_yearend2026'));assert.ok(!data.has('_kzCommunity/inbox_management/items/sys_yearend2026'));
  await run({system:true},{action:'pushDue'});clock+=600000;await run({system:true},{action:'pushDue'});assert.equal(pushed.length,1,'sent only once');
- data.delete('_kzPushQ/sys_newyear2027');clock=at+86400000+1;await run({system:true},{action:'pushDue'});assert.equal(pushed.length,1,'not a day late');
+ data.delete('_kzPushQ/sys_yearend2026');clock=at+86400000+1;await run({system:true},{action:'pushDue'});assert.equal(pushed.length,1,'not a day late');
 });
