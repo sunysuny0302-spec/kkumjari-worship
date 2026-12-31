@@ -628,4 +628,6 @@ test('wrongly sent greeting is removed from every inbox once',async()=>{
  await run({system:true},{action:'pushDue'});
  assert.ok(!data.has('_kzCommunity/inbox_l1/items/sys_yearend2026'));assert.ok(!data.has('_kzCommunity/inbox_a1/items/sys_yearend2026'));assert.ok(data.has('_kzCommunity/inbox_a1/items/other'));
  assert.ok(data.has('_kzPushQ/del_sys_yearend2026'));
+ const nt=data.get('notices/sys_yearend2026');assert.equal(nt.title,'2026년을 보내며');assert.equal(nt.until,'2027-01-03');assert.equal(nt.pin,true);
+ data.delete('notices/sys_yearend2026');await run({system:true},{action:'pushDue'});assert.ok(!data.has('notices/sys_yearend2026'),'deleted notice is not re-created');
 });
