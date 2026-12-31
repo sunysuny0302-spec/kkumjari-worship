@@ -615,10 +615,10 @@ test('attend managers: settings names may load/save this week attendance via ser
  await run(people[2],{action:'attendSave',key:'2026-11-01_sun',doc:{...doc,date:'2026-11-01'}});assert.equal(data.get('attendance/2026-11-01_sun').type,'주일예배');
 });
 
-test('year-end greeting: sent once to everyone except management at 2026-12-31 22:00 KST, not before, not a day late',async()=>{
+test('year-end greeting: sent once to everyone except management at 2026-12-31 22:30 KST, not before, not a day late',async()=>{
  const {createService}=require('../lib/community-service.cjs');
  const people=[{id:'l1',name:'단장',rank:'단장',status:'approved'},{id:'a1',name:'가',rank:'싱어',status:'approved'},{id:'management',name:'관리계정',rank:'관리계정',status:'approved'},{id:'p1',name:'대기',rank:'싱어',status:'pending'}];
- const data=new Map(),pushed=[];const at=Date.parse('2026-12-31T22:00:00+09:00');let clock=at-60000;
+ const data=new Map(),pushed=[];const at=Date.parse('2026-12-31T22:30:00+09:00');let clock=at-60000;
  const snap=path=>({id:path.split('/').at(-1),exists:data.has(path),data:()=>data.get(path)});
  const ref=path=>({path,id:path.split('/').at(-1),get:async()=>snap(path),set:async(v,o)=>data.set(path,o&&o.merge?{...(data.get(path)||{}),...v}:v),collection:n=>({doc:k=>ref(path+'/'+n+'/'+k)})});
  const col=n=>({doc:k=>ref(n+'/'+k),where:(f,op,v)=>({limit:()=>({get:async()=>({docs:[...data.keys()].filter(k=>k.startsWith(n+'/')&&k.split('/').length===2&&data.get(k)[f]===v).map(k=>({...snap(k),ref:ref(k)}))})})})});
